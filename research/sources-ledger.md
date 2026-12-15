@@ -61,7 +61,7 @@ differences of one run are noise.
 | B0 | prompt-only (AGENTS.md, lessons, skill v1.2) | 9/15 (d1 0/3, d2 1/3, d3 2/3, d4 3/3, d5 3/3) |
 | H0-H3 | + plugin loads, H1 enforcement config, guards, ask_tutor | 9/15 (d1 1/3, d2 0/3, d3 2/3, d4 3/3, d5 3/3) |
 | v0.2 | + arg repairs, lockout fix, not-found listing | 6/16 (d1 0/4, d2 0/3, d3 0/3, d4 3/3, d5 3/3); runs after 02:08:33 excluded (AGENTS.md edited mid-batch) |
-| C | + plugin v0.3 (tool-as-shell block, string booleans), drill runner v3, AGENTS rule 3 | running; only runs graded after 02:52:00 count (local turns were blocked 02:33-02:51 while the Discord reconnect hung; d2 #1 got its first model call after 18 min and was interrupted) |
+| C | + plugin v0.3 (tool-as-shell block, string booleans), drill runner v3, AGENTS rule 3 | INCOMPLETE: 2/4 valid runs (d1 0/1, d2 0/1, d3 1/1, d5 1/1). Stopped 03:43: the Mac was asleep from ~02:33 (Deep Idle); runs only progressed in maintenance DarkWakes, and two 'Dark Wake Thermal Emergency' sleeps happened while the 8B ran on the GPU |
 
 Findings from v0.2 traces:
 - d3 wrote its explanation to a file in 3 of 6 runs since H1 (H0-H3: 1/3, v0.2: 2/3; B0: 0/3);
