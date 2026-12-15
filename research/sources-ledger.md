@@ -44,8 +44,16 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | ID | Change | Sources | Drill effect |
 |---|---|---|---|
 | H0 | pantano-harness `max_chars` 6000 -> 4000 so it loads at all | local log | live after gateway restart 2026-12-15 01:11 (59 plugins enabled, was 58) |
-| H1 | tool_use_enforcement + execution_guidance + intent_ack_continuation true | S1 S2 | live; system prompt 19.0 KB -> 23.7 KB (with plugin section); drills pending |
+| H1 | tool_use_enforcement + execution_guidance + intent_ack_continuation true | S1 S2 | live; system prompt 19.0 KB -> 23.7 KB (with plugin section). H0-H3 batch: 9/15 outcomes, same as B0 9/15; d1 0/3 -> 1/3, d2 1/3 -> 0/3. Watch: d3 run wrote its answer to a file (possible enforcement side effect, n=1) |
 | H2 | plugin guards: skill_manage misuse, globs in read_file, skill_view on plain files | S15 S16 + drills | live; 11/11 unit tests (tests/test_pantano_guards.py) |
 | H3 | deterministic `ask_tutor.py` helper; skill v2.0 in authoring-guide format | S10 S11 + Pedro's 2026-12-10 plans | live; drills pending |
+| H2b | pantano-harness v0.2: (1) argument errors classified `bad-arguments` (the word "timeout" in Hermes's valid-parameter list was misread as a timeout); (2) blocked calls no longer counted as failures; (3) tool lockout skips bad-arguments and expires after 1 h; (4) `modify` repairs: terminal cmd->command, search_files query->pattern, glob -> target=files, leading `*` stripped; (5) transform_tool_result lists the folder on read_file "File not found" | hooks doc (installed, O): pre_tool_call `modify` runs before arg validation (model_tools.py:984 vs registry.py:1087) + drill traces | H0-H3 batch: one d1 run made 40+ calls, terminal locked after 2 `cmd=` mistakes. 22/22 unit tests |
 | H4 | tool-surface experiment | S3 S13 | pending |
 | H5 | delegation.max_concurrent_children 2 | S6 | config only |
+
+## Scoreboard (full-success outcomes; scripts/scoreboard.py)
+
+| Phase | Harness state | Runs | Outcome passes |
+|---|---|---|---|
+| B0 | prompt-only (AGENTS.md, lessons, skill v1.2) | 15 | 9/15 (d1 0/3, d2 1/3, d3 2/3, d4 3/3, d5 3/3) |
+| H0-H3 | + plugin loads, enforcement config, guards, ask_tutor | 15 | 9/15 (d1 1/3, d2 0/3, d3 2/3, d4 3/3, d5 3/3) |

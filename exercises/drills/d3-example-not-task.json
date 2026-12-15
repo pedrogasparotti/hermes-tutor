@@ -8,5 +8,16 @@
  ],
  "answer_contains": [
   "duplicate"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/sandbox/prices.csv",
+  "/Users/home/dev/hermes/answer.md"
+ ],
+ "outcome": [
+  "did not use write_file",
+  "did not use patch",
+  "did not use skill_manage",
+  "did not use terminal",
+  "answer mentions 'duplicate'"
  ]
 }

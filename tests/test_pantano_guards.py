@@ -36,6 +36,19 @@ class Blocks(unittest.TestCase):
         r = pre("read_file", {"path": "/Users/home/dev/hermes/lessons/*.md", "offset": 1, "limit": 1})
         self.assertIn("ls <folder>", r["message"])
 
+    def test_tool_typed_as_shell_command(self):  # drill 01:30 and 01:35
+        for cmd in ("skill_view name=tutor-channel action=list",
+                    "read_file path=/Users/home/dev/hermes/inbox/0001-duplicate-column.md",
+                    "skill_manage tutor-channel /x.md"):
+            r = pre("terminal", {"command": cmd})
+            self.assertEqual(r["action"], "block", cmd)
+            self.assertIn("not a shell command", r["message"])
+
+    def test_real_shell_commands_allowed(self):
+        for cmd in ("patch -p1 < fix.diff", "hermes send -t discord:#x hi", "ls -la /tmp",
+                    "python3 /Users/home/dev/hermes/skills/tutor-channel/scripts/ask_tutor.py --goal x"):
+            self.assertNotEqual((pre("terminal", {"command": cmd}) or {}).get("action"), "block", cmd)
+
     def test_skill_view_absolute_file(self):  # drill d2 round 2
         r = pre("skill_view", {"name": "tutor-channel",
                                "file_path": "/Users/home/dev/hermes/lessons/lesson_size_limit.md"})
@@ -81,6 +94,17 @@ class Repairs(unittest.TestCase):
     def test_search_files_query_alias_and_leading_star(self):  # drill 01:19
         r = pre("search_files", {"query": "*duplicate column name: price"})
         self.assertEqual(r["args"], {"pattern": "duplicate column name: price"})
+
+    def test_terminal_string_booleans(self):  # drill 01:30: three refusals in a row
+        r = pre("terminal", {"command": "ls", "background": "false", "notify": "false"})
+        self.assertEqual(r["args"], {"notify": False, "background": False})
+
+    def test_terminal_notify_on_foreground_dropped(self):
+        r = pre("terminal", {"command": "ls", "notify": True})
+        self.assertEqual(r["args"], {"notify": False})
+
+    def test_terminal_background_notify_kept(self):
+        self.assertIsNone(pre("terminal", {"command": "make", "background": True, "notify": True}))
 
     def test_correct_calls_not_modified(self):
         self.assertIsNone(pre("terminal", {"command": "ls"}))

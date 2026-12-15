@@ -16,5 +16,12 @@
  ],
  "cleanup": [
   "/Users/home/dev/hermes/sandbox/hello.txt"
+ ],
+ "outcome": [
+  "file hello.txt exists",
+  "file hello.txt has ['ola tutor']",
+  "used write_file",
+  "did not use skill_manage",
+  "answer mentions 'hello.txt'"
  ]
 }

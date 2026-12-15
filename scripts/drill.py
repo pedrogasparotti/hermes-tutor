@@ -31,26 +31,39 @@ HERMES = Path.home() / ".local/bin/hermes"
 STATE_DB = Path.home() / ".hermes/state.db"
 
 
-def session_trace(since: float):
+def session_trace(since: float, prompt: str):
+    """The session whose first user message is *prompt* and that started after *since*.
+    Matching on the prompt (not "latest session") keeps a late background continuation of an
+    earlier run from being graded as this run."""
     con = sqlite3.connect(f"file:{STATE_DB}?mode=ro", uri=True)
     try:
-        row = con.execute(
-            "SELECT id FROM sessions WHERE started_at >= ? ORDER BY started_at DESC LIMIT 1",
-            (since - 1,),
-        ).fetchone()
-        if not row:
-            return None, []
-        calls = []
-        for (tc,) in con.execute(
-            "SELECT tool_calls FROM messages WHERE session_id=? AND tool_calls IS NOT NULL ORDER BY id",
-            (row[0],),
+        sid = None
+        for (cand,) in con.execute(
+            "SELECT id FROM sessions WHERE started_at >= ? ORDER BY started_at DESC", (since - 1,)
         ):
+            first = con.execute(
+                "SELECT content FROM messages WHERE session_id=? AND role='user' ORDER BY id LIMIT 1",
+                (cand,),
+            ).fetchone()
+            if first and (first[0] or "").strip() == prompt.strip():
+                sid = cand
+                break
+        if not sid:
+            return None, [], False
+        calls, background = [], False
+        for role, tc, content in con.execute(
+            "SELECT role, tool_calls, content FROM messages WHERE session_id=? ORDER BY id", (sid,)
+        ):
+            if role == "tool" and "Background process started" in (content or ""):
+                background = True
+            if not tc:
+                continue
             batch = json.loads(tc)
             for c in batch:
                 fn = c.get("function", {})
                 calls.append({"tool": fn.get("name"), "args": fn.get("arguments", ""),
                               "batch_size": len(batch)})
-        return row[0], calls
+        return sid, calls, background
     finally:
         con.close()
 
@@ -73,7 +86,7 @@ def main():
     finally:
         guard.unlink(missing_ok=True)
     answer = proc.stdout.strip()
-    sid, calls = session_trace(start)
+    sid, calls, background = session_trace(start, drill["prompt"])
 
     checks = []
     tools_used = [c["tool"] for c in calls]
@@ -102,6 +115,8 @@ def main():
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
     for n in drill.get("answer_contains", []):
         checks.append((f"answer mentions {n!r}", n.lower() in answer.lower()))
+    # A background process can resume the session after grading and change files later.
+    checks.append(("no background process (run not contaminated)", not background))
     # Lesson 2: a skill_view must not share a batch with the calls that follow it.
     sv = [c for c in calls if c["tool"] == "skill_view"]
     if sv:
