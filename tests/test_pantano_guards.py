@@ -393,8 +393,24 @@ class V06(unittest.TestCase):
 
     def test_group_minimum_with_link(self):
         out = json.loads(self.read(PRACTICE / "ssds.json"))["table_summary"]
-        self.assertIn("capacidade_tb=1: 4 rows, 4 with preco_brl; lowest preco_brl 365 (row 5: Crucial P3 Plus 1TB "
-                      "| https://example.com/ssd/crucial-p3-plus-1tb)", out)
+        self.assertIn("capacidade_tb=1: 4 rows (of these, 4 have a preco_brl value). Lowest preco_brl: 365 (row 5: "
+                      "Crucial P3 Plus 1TB | https://example.com/ssd/crucial-p3-plus-1tb)", out)
+
+    def test_repeated_labels_get_the_week(self):  # holdout2: "row 7: Centro" did not say which week
+        out = json.loads(self.read(PRACTICE / "combustivel-2026.csv"))["table_summary"]
+        self.assertIn("biggest drop (most negative) -4.09 (row 7: Centro, semana 4)", out)
+        self.assertIn("rows with NO etanol_brl (say it is missing; never use another row's value): row 6: Gleba, semana 3", out)
+        self.assertIn("average of ALL 11 values", out)
+
+    def test_where_comparisons(self):
+        import subprocess, sys
+        tool = Path(plugin.__file__).with_name("datatable.py")
+        out = subprocess.run([sys.executable, str(tool), str(PRACTICE / "combustivel-2026.csv"), "--count",
+                              "--where", "gasolina_brl>6.2"], capture_output=True, text=True).stdout
+        self.assertIn("count: 3", out)
+        out = subprocess.run([sys.executable, str(tool), str(PRACTICE / "combustivel-2026.csv"), "--avg", "etanol_brl",
+                              "--where", "posto=Gleba"], capture_output=True, text=True).stdout
+        self.assertIn("avg etanol_brl: 3.96 over 5 values", out)
 
     def test_non_data_read_untouched(self):
         self.assertIsNone(plugin._on_transform_tool_result("read_file", {"path": "/Users/home/dev/hermes/README.md"},

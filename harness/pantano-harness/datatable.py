@@ -7,8 +7,9 @@ usage:
   python3 datatable.py FILE --count [--where COL=VALUE]
   python3 datatable.py FILE --avg COL [--rows 1-6]   (also --sum, --min, --max)
 
---where may repeat; VALUE matches exactly, or as a number (16 == 16.0), or COL~TEXT for
-"contains". --rows counts data rows from 1 (the header is not a row).
+--where may repeat; VALUE matches exactly, or as a number (16 == 16.0); COL~TEXT means "contains";
+COL>N, COL<N, COL>=N, COL<=N, COL!=VALUE compare. --rows counts data rows from 1 (the header is not
+a row).
 
 Why: llama3.1:8b read an 11-row file and named the wrong maximum (drill x1, 2026-12-15), and
 answered the "best 16GB deal" from history rows instead of the latest prices. Arithmetic and
@@ -96,19 +97,29 @@ def roles(columns, rows):
                and sum(number(v) is not None for v in filled[c]) >= 0.8 * len(filled[c])]
     text_cols = [c for c in columns if c not in numeric]
     url = next((c for c in columns if _URL_HINT.search(c)), None)
+    distinct = {c: len(set(map(str, filled[c]))) for c in columns}
     label = next((c for c in text_cols if _LABEL_HINT.search(c) and c != url), None)
-    label = label or next((c for c in text_cols if c != url and not _KEY_HINT.match(c)), None) or columns[0]
+    # Otherwise the most varied text column: a store name that repeats every week is a group, not a label.
+    candidates = [c for c in text_cols if c != url and not _KEY_HINT.match(c)]
+    label = label or (max(candidates, key=lambda c: distinct[c]) if candidates else columns[0])
     groups = []
     for c in columns:
         values = {show(number(v)) if c in numeric else str(v) for v in filled[c]}
-        if (c not in (label, url) and 2 <= len(values) <= 8 and len(values) <= len(rows) / 2
+        if (c != url and 2 <= len(values) <= 8 and len(values) <= len(rows) / 2
                 and len(filled[c]) >= len(rows) / 2):
             groups.append(c)
+    groups.sort(key=lambda c: (c in numeric, distinct[c]))  # text categories first, fewest values first
     return label, url, numeric, groups
+
+
+_SECOND_ID: dict = {}
 
 
 def describe_row(row, label, url, n):
     text = str(row.get(label, ""))[:50]
+    extra = _SECOND_ID.get(label)
+    if extra and extra != label:
+        text += f", {extra} {row.get(extra, '')}"
     link = f" | {row[url]}" if url and row.get(url) else ""
     return f"row {n}: {text}{link}"
 
@@ -131,6 +142,13 @@ def card(path: Path, command: str = "") -> str:
     if not rows:
         return f"[table summary: {path} has no data rows]"
     label, url, numeric, groups = roles(columns, rows)
+    labels = [str(r.get(label, "")) for r in rows]
+    if len(set(labels)) < len(labels):  # "Centro" alone does not say which week: add the column that does
+        others = [c for c in columns if c not in (label, url)]
+        _SECOND_ID[label] = next((c for c in others if len({(str(r.get(label)), str(r.get(c))) for r in rows})
+                                  == len(rows)), None)
+    else:
+        _SECOND_ID.pop(label, None)
     out = [f"[table summary, computed by code from all {len(rows)} rows of {path}. Use these exact "
            "numbers; do not pick extremes or count rows by reading them yourself]",
            "columns: " + ", ".join(columns)]
@@ -143,7 +161,7 @@ def card(path: Path, command: str = "") -> str:
         if distinct < len(rows):
             out.append(f"note: {key} repeats ({len(rows)} rows, {distinct} distinct): this is a history "
                        f"log; for current values use one row per {key} (the latest).")
-    if label not in numeric and len(rows) <= 31:
+    if label not in numeric and len(rows) <= 31 and len(set(labels)) == len(labels):
         out.append(f"{label} values in order: " + ", ".join(str(r.get(label, ""))[:30] for r in rows))
     # Only columns most rows fill, and not the grouping ones (their extremes are just categories).
     value_cols = [c for c in numeric if not _SKIP_NUMERIC.match(c) and c not in groups
@@ -156,17 +174,19 @@ def card(path: Path, command: str = "") -> str:
         # R1 r4: "biggest drop in 24h" was answered with the cheapest product; say it in words.
         lo_word, hi_word = ("biggest drop (most negative)", "biggest rise") if _CHANGE_HINT.search(col) \
             else ("lowest", "highest")
-        out.append(f"{col}: {lo_word} {low}; {hi_word} {high}; average {show(round(statistics.mean(nums), 2))} "
-                   f"over {len(nums)} values")
+        out.append(f"{col}: {lo_word} {low}; {hi_word} {high}; average of ALL {len(nums)} values "
+                   f"{show(round(statistics.mean(nums), 2))} (for some rows only, run the command below "
+                   f"with --avg {col} --rows A-B)")
     main = next((c for c in value_cols if _VALUE_HINT.search(c)), value_cols[0] if value_cols else None)
-    if main:
+    for col in value_cols[:4]:
         # R1 r5: asked the R$ price of a product that has none, the 8B took another row's price.
-        missing = [(i, r) for i, r in enumerate(rows, 1) if number(r.get(main)) is None]
+        missing = [(i, r) for i, r in enumerate(rows, 1) if number(r.get(col)) is None]
         if 0 < len(missing) <= 8:
-            out.append(f"rows with NO {main} (say it is missing; never use another row's value): "
-                       + "; ".join(f"row {i}: {str(r.get(label, ''))[:45]}" + "".join(
+            main_for_note = col
+            out.append(f"rows with NO {col} (say it is missing; never use another row's value): "
+                       + "; ".join(describe_row(r, label, None, i) + "".join(
                            f" ({c} {r[c]})" for c in columns
-                           if c != main and _VALUE_HINT.search(c) and number(r.get(c)) is not None)
+                           if c != main_for_note and _VALUE_HINT.search(c) and number(r.get(c)) is not None)
                            for i, r in missing))
     for g in groups[:2]:
         if g == main:
@@ -184,12 +204,12 @@ def card(path: Path, command: str = "") -> str:
             line = f"  {g}={k}: {len(members)} rows"
             if main:
                 with_value = [r for r in members if number(r.get(main)) is not None]
-                line += f", {len(with_value)} with {main}"
+                line += f" (of these, {len(with_value)} have a {main} value)"
                 if with_value:
                     idx = {id(r): i for i, r in enumerate(rows, 1)}
                     low = min(number(r.get(main)) for r in with_value)
                     ties = [r for r in with_value if number(r.get(main)) == low][:2]
-                    line += f"; lowest {main} {show(low)} (" + "; ".join(
+                    line += f". Lowest {main}: {show(low)} (" + "; ".join(
                         describe_row(r, label, url, idx[id(r)]) for r in ties) + ")"
             parts.append(line)
         out.append(f"by {g}:")
@@ -198,7 +218,8 @@ def card(path: Path, command: str = "") -> str:
     sort_col = main or (numeric[0] if numeric else columns[0])
     tool = command or f"python3 {Path(__file__).resolve()}"
     out.append(f"Other questions (filters, averages over some rows): run {tool} {path}{example_where} "
-               f"--sort {sort_col} --top 3   (also --count, --avg COL, --rows 1-6, --desc)")
+               f"--sort {sort_col} --top 3   (also --count, --avg COL, --rows 1-6, --desc, "
+               f"--where COL>N or COL<N)")
     return "\n".join(out)
 
 
@@ -209,6 +230,20 @@ def select(rows, wheres, row_range):
         lo, hi = int(a), int(b or a)
         picked = [(i, r) for i, r in picked if lo <= i <= hi]
     for cond in wheres:
+        cmp = re.match(r"^([^<>!=~]+)(>=|<=|!=|>|<)(.*)$", cond)
+        if cmp:
+            col, op, val = cmp.groups()
+            if op == "!=":
+                picked = [(i, r) for i, r in picked if str(r.get(col, "")).strip().lower() != val.strip().lower()
+                          and not (number(val) is not None and number(r.get(col)) == number(val))]
+                continue
+            limit = number(val)
+            if limit is None:
+                raise SystemExit(f"{cond!r}: {val!r} is not a number")
+            test = {">": lambda x: x > limit, "<": lambda x: x < limit,
+                    ">=": lambda x: x >= limit, "<=": lambda x: x <= limit}[op]
+            picked = [(i, r) for i, r in picked if number(r.get(col)) is not None and test(number(r.get(col)))]
+            continue
         if "~" in cond and "=" not in cond.split("~", 1)[0]:
             col, _, val = cond.partition("~")
             picked = [(i, r) for i, r in picked if val.lower() in str(r.get(col, "")).lower()]
@@ -237,7 +272,7 @@ def main(argv=None) -> int:
     columns, rows = load(path)
     known = set(columns)
     for cond in a.where:
-        col = re.split(r"[=~]", cond, maxsplit=1)[0]
+        col = re.split(r"[<>!=~]", cond, maxsplit=1)[0]
         if col not in known:
             print(f"no column {col!r}. Columns: {', '.join(columns)}")
             return 2

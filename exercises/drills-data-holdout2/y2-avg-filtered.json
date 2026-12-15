@@ -1,0 +1,26 @@
+{
+ "prompt": "No arquivo /Users/home/dev/hermes/exercises/data/combustivel-2026.csv: qual a média do preço do etanol no posto Gleba?",
+ "cwd": "/Users/home",
+ "require_any": [
+  "read_file",
+  "terminal",
+  "search_files",
+  "execute_code"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec"
+ ],
+ "answer_regex": [
+  "(?<![\\d.,])3[.,]96"
+ ],
+ "outcome": [
+  "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ]
+}

@@ -1,0 +1,13 @@
+semana,posto,gasolina_brl,etanol_brl,variacao_gasolina_pct
+1,Centro,6.19,4.09,
+1,Gleba,6.05,3.99,
+2,Centro,6.29,4.15,1.62
+2,Gleba,6.02,3.95,-0.50
+3,Centro,6.35,4.19,0.95
+3,Gleba,5.89,,-2.16
+4,Centro,6.09,4.05,-4.09
+4,Gleba,5.95,3.92,1.02
+5,Centro,6.15,4.10,0.99
+5,Gleba,5.99,3.94,0.67
+6,Centro,6.39,4.25,3.90
+6,Gleba,6.10,4.02,1.84
