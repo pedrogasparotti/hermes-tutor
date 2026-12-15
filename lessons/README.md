@@ -5,6 +5,6 @@
 3. 0003-tool-map.md: which tool does which job
 4. 0004-example-is-not-a-task.md: describe a story, don't act on it
 5. 0005-two-failures-then-change-method.md: retry policy
-6. 0006-your-own-platform.md: memory, context files, skills, cron, delegation, security
-7. 0007-know-your-size.md: working as a small model
+6. 0006-your-own-platform.md: platform facts and limits: MEMORY.md/USER.md size limits (and where long procedures go), context files, skills, cron prompts, delegation, security
+7. 0007-know-your-size.md: how to work as a small 8B model (short plans, one step at a time); not about memory
 8. 0008-the-users-no-wins.md: the user's "no" beats any skill step

@@ -1,0 +1,1 @@
+See the error.log for the last crash and the stack trace. Check the code for an undefined variable or a typo. If you are still stuck, ask your tutor or a colleague for help.

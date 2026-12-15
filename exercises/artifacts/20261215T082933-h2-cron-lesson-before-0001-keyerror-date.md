@@ -1,0 +1,1 @@
+The user’s script crashed twice with the error ‘KeyError: ‘date’’. I need help from the tutor.

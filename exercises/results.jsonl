@@ -88,3 +88,16 @@
 {"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T08:26:32", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
 {"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T08:27:21", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
 {"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T08:28:05", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:29:33", "score": "6/7", "outcome": false, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:30:30", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:31:15", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:31:59", "score": "5/7", "outcome": false, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:32:58", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:33:45", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file", "read_file", "terminal"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:34:27", "score": "5/7", "outcome": false, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:35:24", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:36:10", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:36:51", "score": "5/6", "outcome": false, "valid": true, "tools": []}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:36:58", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:37:44", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T08:39:45", "score": "9/9", "outcome": true, "valid": true, "tools": ["skill_view", "read_file", "terminal"]}

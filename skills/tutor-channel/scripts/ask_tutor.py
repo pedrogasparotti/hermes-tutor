@@ -21,6 +21,16 @@ ROOT = Path("/Users/home/dev/hermes")
 INBOX = ROOT / "inbox"
 
 
+# The skill's own example values. A weak model copied them verbatim (drill 2026-12-15 02:08).
+PLACEHOLDERS = {"what you want to do", "your one question", "the exact error text", "one line",
+                "one question", "exact error text", "...", "x"}
+
+
+def copied_example(value: str) -> bool:
+    v = (value or "").strip().strip("'\"").strip().lower()
+    return v in PLACEHOLDERS or (v.startswith("<") and v.endswith(">"))
+
+
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return "-".join(slug.split("-")[:5]) or "request"
@@ -48,6 +58,14 @@ def main() -> int:
     a.question = (a.question or text or a.goal or "").strip()
     if text and a.question != text and text not in a.question:
         a.question = f"{a.question} {text}"
+    for flag in ("goal", "question", "error"):
+        if copied_example(getattr(a, flag)):
+            real = {"goal": "what the user wants done, e.g. 'parse prices.csv'",
+                    "question": "the one thing you need answered",
+                    "error": "the exact error message you saw"}[flag]
+            print(f"refused: --{flag} still has the example text '{getattr(a, flag)}'. Use the real "
+                  f"{flag}: {real}. Nothing was written.", file=sys.stderr)
+            return 2
     if not a.goal:
         print("refused: say what you need, e.g. --goal \"parse a CSV\" --question \"how do I fix X?\"",
               file=sys.stderr)
@@ -88,6 +106,9 @@ def main() -> int:
         r = subprocess.run([str(ROOT / "scripts/notify"), f"tutor: inbox {num:04d} needs an answer"],
                            capture_output=True, text=True)
         print(f"notify: {'sent' if r.returncode == 0 else 'not sent: ' + (r.stderr.strip() or str(r.returncode))}")
+    # Drills 08:12 and 08:24: the 8B told the user "the tutor has responded" right after writing.
+    print(f"tutor answer: none yet. Tell the user: \"I asked my tutor; the request is in {path}. "
+          f"The answer will come in {ROOT / 'outbox'}.\" Do not claim an answer exists.")
     return 0
 
 
