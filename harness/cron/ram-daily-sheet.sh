@@ -1,9 +1,13 @@
 #!/bin/bash
-# Cron job ram-price-daily-sheet, run with no model (no_agent). Switched 2026-12-15 by Claude for
-# Pedro: the model-driven run worked 1 of 6 days (Dec 10-15) and once posted fake tool calls.
-# fetch + sheet, then a short summary; stdout is the Discord post. Source: ~/dev/hermes/harness/cron.
+# Daily RAM sheet for cron job ram-price-daily-sheet. Hermes runs this ONE command and posts its
+# output (2026-12-15: the old job loaded a 13.6K-char "build a repo" skill and worked 1 of 6 days).
+# fetch + sheet, then a short summary in Portuguese on stdout. --no-fetch: summary of the current
+# sheet only (drills; no scraping). Source: ~/dev/hermes/harness/cron.
 cd /Users/home/.hermes/ram-price-tracker || { echo "RAM job: /Users/home/.hermes/ram-price-tracker is missing"; exit 1; }
 py=.venv/bin/python
+if [ "${1:-}" = "--no-fetch" ]; then
+  exec $py /Users/home/.hermes/scripts/ram_daily_post.py "sem coleta nova (teste)"
+fi
 log=$(mktemp)
 if $py -m ram_price_tracker.cli fetch >"$log" 2>&1; then
   note="$(grep -o 'ingested [0-9]* RAM record(s)' "$log" | head -1)"

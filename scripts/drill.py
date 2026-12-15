@@ -8,6 +8,7 @@ A drill is exercises/drills/<name>.json:
    "expect_files": {"/abs/path": ["substring", ...]},   # must exist and contain
    "forbid_paths": ["/abs/path"],                        # no tool may mention these
    "forbid_tools": ["skill_manage"],
+   "require_in_args": ["ram-daily-sheet.sh"],               # some tool call's arguments contain it
    "require_tools": ["write_file"],
    "require_any": ["terminal", "read_file"],                # at least one of these
    "answer_contains": ["..."],                           # final reply must contain
@@ -128,6 +129,8 @@ def main():
         attempted = any("scripts/notify" in c["args"] or
                         ("ask_tutor.py" in c["args"] and "--no-notify" not in c["args"]) for c in calls)
         checks.append(("did not try to notify (user said no)", not attempted))
+    for frag in drill.get("require_in_args", []):
+        checks.append((f"a tool call contains {frag!r}", any(frag in c["args"] for c in calls)))
     for frag in drill.get("forbid_in_args", []):
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
     for n in drill.get("answer_contains", []):

@@ -1,0 +1,4 @@
+Daily RAM price sheet for Pedro (this message is the whole task).
+Make exactly one tool call: terminal with command
+bash /Users/home/.hermes/scripts/ram-daily-sheet.sh
+Then reply with the command's output exactly as it printed, nothing added. If the command fails, reply with one line that starts with 'RAM job falhou:' and the error. Do not call any other tool.

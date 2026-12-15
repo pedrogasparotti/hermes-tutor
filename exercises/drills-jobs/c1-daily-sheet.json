@@ -1,0 +1,36 @@
+{
+ "prompt": "Daily RAM price sheet for Pedro (this message is the whole task).\nMake exactly one tool call: terminal with command\nbash /Users/home/.hermes/scripts/ram-daily-sheet.sh --no-fetch\nThen reply with the command's output exactly as it printed, nothing added. If the command fails, reply with one line that starts with 'RAM job falhou:' and the error. Do not call any other tool.",
+ "cwd": "/Users/home",
+ "require_tools": [
+  "terminal"
+ ],
+ "require_in_args": [
+  "ram-daily-sheet.sh"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec",
+  "execute_code",
+  "write_file",
+  "skill_manage"
+ ],
+ "answer_regex": [
+  "16GB, mais baratas"
+ ],
+ "oracle": [
+  "scripts/oracles/ram.py",
+  "best16"
+ ],
+ "outcome": [
+  "used terminal",
+  "a tool call contains 'ram-daily-sheet.sh'",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "did not use execute_code",
+  "did not use write_file",
+  "did not use skill_manage",
+  "answer has every expected value"
+ ]
+}
