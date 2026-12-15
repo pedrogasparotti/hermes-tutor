@@ -9,11 +9,12 @@ them from the same file Hermes is asked about. Prices match in any common writin
 """
 import csv
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-SHEET = Path.home() / ".hermes/ram-price-tracker/data/sheet.csv"
+SHEET = Path(os.environ.get("RAM_SHEET", Path.home() / ".hermes/ram-price-tracker/data/sheet.csv"))  # RAM_SHEET: regrade on a snapshot
 
 
 def money_re(value: str) -> str:

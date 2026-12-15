@@ -31,6 +31,7 @@ _URL_HINT = re.compile(r"url|link", re.I)
 _VALUE_HINT = re.compile(r"pre[cç]o|price|valor|value|cost|custo|total|amount", re.I)
 _KEY_HINT = re.compile(r"^(sku|id|asin|code|c[oó]digo|key)$", re.I)
 _SKIP_NUMERIC = re.compile(r"^(rank|index|idx|id|row|observations)$", re.I)
+_CHANGE_HINT = re.compile(r"delta|change|varia|pct|percent|queda|alta|diff", re.I)
 _PT_NUMBER = re.compile(r"^-?\d{1,3}(\.\d{3})+(,\d+)?$|^-?\d+,\d+$")
 
 
@@ -152,9 +153,21 @@ def card(path: Path, command: str = "") -> str:
         nums = [number(r.get(col)) for r in rows if number(r.get(col)) is not None]
         low = extreme(rows, col, label, url, min)
         high = extreme(rows, col, label, url, max)
-        out.append(f"{col}: lowest {low}; highest {high}; average {show(round(statistics.mean(nums), 2))} "
+        # R1 r4: "biggest drop in 24h" was answered with the cheapest product; say it in words.
+        lo_word, hi_word = ("biggest drop (most negative)", "biggest rise") if _CHANGE_HINT.search(col) \
+            else ("lowest", "highest")
+        out.append(f"{col}: {lo_word} {low}; {hi_word} {high}; average {show(round(statistics.mean(nums), 2))} "
                    f"over {len(nums)} values")
     main = next((c for c in value_cols if _VALUE_HINT.search(c)), value_cols[0] if value_cols else None)
+    if main:
+        # R1 r5: asked the R$ price of a product that has none, the 8B took another row's price.
+        missing = [(i, r) for i, r in enumerate(rows, 1) if number(r.get(main)) is None]
+        if 0 < len(missing) <= 8:
+            out.append(f"rows with NO {main} (say it is missing; never use another row's value): "
+                       + "; ".join(f"row {i}: {str(r.get(label, ''))[:45]}" + "".join(
+                           f" ({c} {r[c]})" for c in columns
+                           if c != main and _VALUE_HINT.search(c) and number(r.get(c)) is not None)
+                           for i, r in missing))
     for g in groups[:2]:
         if g == main:
             continue

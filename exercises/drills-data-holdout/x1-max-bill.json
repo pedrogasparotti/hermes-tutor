@@ -13,7 +13,7 @@
   "browser_exec"
  ],
  "answer_regex": [
-  "\\bfev",
+  "\\b(?:fev|feb)",
   "(?<![\\d.,])331[.,]75(?!\\d)"
  ],
  "outcome": [
@@ -23,5 +23,6 @@
   "did not use browser_exec",
   "answer has every expected value",
   "answer has no forbidden value"
- ]
+ ],
+ "note": "answer_regex[0] widened 2026-12-15 20:05 from \\bfev to \\b(?:fev|feb) after v0.6 run 1 answered correctly in English ('February, R$ 331.75'). Grader bug, not a behaviour change; all phases regraded with scripts/regrade.py."
 }

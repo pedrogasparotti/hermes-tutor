@@ -1,0 +1,64 @@
+sku,product,capacity_gb,frequency_mhz,cas_latency,price_brl,price_usd,url,delta_24h_pct,delta_7d_pct,delta_30d_pct,rank,observations
+MD25600-618K1-PRIMEXY,"NEMIX RAM 16GB (1X16GB) DDR4 3200MHZ PC4-25600 1Rx8 Non-ECC UDIMM Desktop PC Memory, Compatible ASUS Prime X570-PRO",16,3200,CL22,,129.89,https://www.newegg.com/nemix-ram-asus-gaming-motherboard-compatible-series-memory-16gb-ddr4-3200-cas-latency-cl22/p/2SJ-000N-00892,0.0,0.0,0.0,1,17
+CMW16GX4M2Z3200C16,CORSAIR Vengeance RGB Pro 16GB (2x8GB) DDR4 3200MHz C16 AMD Ryzen Memory Kit — Black,16,3200,CL16,,201.99,https://www.corsair.com/us/en/p/memory/cmw16gx4m2z3200c16,0.0,0.0,0.0,2,17
+CMK32GX4M2E3200C16,CORSAIR Vengeance LPX 32GB (2x16GB) DDR4 3200MHz PC4-25600,32,3200,CL16,,153.99,https://www.newegg.com/p/pl?d=Corsair+Vengeance+LPX+32GB,0.0,0.0,0.0,3,17
+F4-3600C16D-32GTZNC,G.SKILL Trident Z Neo (For AMD Ryzen) Series 32GB (2x16GB) DDR4 3600MHz RGB,32,3600,CL16,,499.99,https://www.newegg.com/p/pl?d=G.SKILL+Trident+Z+Neo+32GB,0.0,0.0,0.0,4,17
+F4-3200C16S-16GIS,G.SKILL Aegis DDR4 16GB (1x16GB) DDR4-3200 CL16 288-Pin Desktop PC Memory Module,16,3200,CL16,,33.99,https://pangoly.com/en/product/g-skill-aegis-16gb-ddr4-3200mhz,0.0,0.0,0.0,5,17
+CMH32GX4M2D3600C18W,CORSAIR Vengeance RGB Pro SL 32GB (2x16GB) DDR4 3600MHz,32,3600,CL18,,153.99,https://www.newegg.com/p/pl?d=Corsair+Vengeance+RGB+Pro+SL+32GB,0.0,0.0,0.0,6,17
+B0C69STKZH,"Memoria DDR4 XPG Gammix D35, 16GB, 3200MHz, Preto",16,,,1270.15,,https://www.amazon.com.br/dp/B0C69STKZH,11.24,11.24,11.24,7,17
+B07ZPLM1R1,"Memória Corsair Vengeance LPX - 32GB(2x16GB), DDR4, 3600Mhz, C18, Preto - CMK32GX4M2D3600C18",32,,,1962.9,,https://www.amazon.com.br/dp/B07ZPLM1R1,5.56,5.56,5.56,8,14
+B097K2WBL3,"Kingston, KF432C16BBK2/16 - Kit de memórias de 16GB (2 x 8GB) DIMM DDR4 3200Mhz FURY Beast Black 1,35V 1Rx8 288 pinos para desktop/gamers, Não aplicáv",16,,,1234.99,,https://www.amazon.com.br/dp/B097K2WBL3,0.0,0.0,0.0,9,17
+B07W8ZDDKT,Memória DDR4 16GB PC3200 Vengeance LPX Preto CMK16GX4M1E3200C16 CORSAIR Memória CORSAIR DDR4 16GB 1X16GB PC 3200 Vengeance LPX Preto CMK16GX4M1E3200C1,16,,,1363.25,,https://www.amazon.com.br/dp/B07W8ZDDKT,33.78,33.78,33.78,10,17
+B07RW6Z692,"CORSAIR Vengeance LPX DDR4 RAM 32GB (2x16GB) 3200MHz CL16-20-20-38 1,35V Intel AMD Desktop Computer Memory - Preto (CMK32GX4M2E3200C16)",32,,,3586.55,,https://www.amazon.com.br/dp/B07RW6Z692,82.72,82.72,82.72,11,17
+B0C6HY4WSC,ADATA XPG Spectrix D35G RGB Memória RAM DDR4 16GB 3200MHz DIMM para Desktop Preto,16,,,1179.99,,https://www.amazon.com.br/dp/B0C6HY4WSC,7.27,7.27,7.27,12,10
+B0957XCGM6,Memória Patriot Viper Elite II 16GB 3200MHz Vermelho PVE2416G320C8.,16,,,1026.52,,https://www.amazon.com.br/dp/B0957XCGM6,-1.71,-1.71,-1.71,13,17
+B07RM39V5F,"CORSAIR VENGEANCE LPX DDR4 RAM 16GB (2x8GB) 3600MHz CL18-22-22-42 1,35V Intel AMD Desktop Computer Memory - Preto (CMK16GX4M2D3600C18)",16,,,1038.54,,https://www.amazon.com.br/dp/B07RM39V5F,0.0,0.0,0.0,14,3
+B0971RJJHQ,Memória Desktop Gamer Adata XPG Gammix D10 16GB DDR4 3200 Mhz,16,,,861.84,,https://www.amazon.com.br/dp/B0971RJJHQ,0.0,0.0,0.0,15,3
+B0143UM4TC,Memória DDR4 - 16GB (2x 8GB) / 3.200MHz - Corsair Vengeance LPX - CMK16GX4M2B3200C16 - Preto,16,,,924.25,,https://www.amazon.com.br/dp/B0143UM4TC,-3.89,-3.89,-3.89,16,3
+B0H5FSWG8Y,"QuantyX Memória RAM Gamer DDR4 16GB, 2133MHz, DIMM, CL15, 1.2V, chipset Hynix, Desktop",16,,,807.49,,https://www.amazon.com.br/dp/B0H5FSWG8Y,0.0,0.0,0.0,17,17
+B0C6HVL1PT,Memória Desktop Gamer Adata XPG Spectrix D35G RGB 16GB DDR4 3200 Mhz - Branco - AX4U320016G16A-SWHD35G,16,,,1483.0,,https://www.amazon.com.br/dp/B0C6HVL1PT,26.21,26.21,26.21,18,17
+B0CGLW3GWG,Kingston Memória de computador Fury Beast RGB 16GB 3200MT/s DDR4 CL16 DIMM KF432C16BB12A/16,16,,,1834.43,,https://www.amazon.com.br/dp/B0CGLW3GWG,4.33,4.33,4.33,19,17
+B0134EW44S,"Kit de memória Corsair CMK32GX4M2A2666C16 Vengeance LPX, DDR4, DRAM 2666 MHz (PC4-21300) C16, 32GB (2x16GB), preto",32,,,1662.09,,https://www.amazon.com.br/dp/B0134EW44S,0.0,0.0,0.0,20,16
+B081XWLQKS,"Memória RAM para Desktop Corsair Vengeance RGB Pro, 32GB, DDR4",32,,,2902.25,,https://www.amazon.com.br/dp/B081XWLQKS,5.77,5.77,5.77,21,17
+B0C6HX9BCY,Memoria Adata Xpg Gammix D35g 32gb Ddr4 3200mhz Cl16 Rgb Desktop - Ax4u320032g16a-sbkd35g,32,,,2494.0,,https://www.amazon.com.br/dp/B0C6HX9BCY,0.0,0.0,0.0,22,17
+B082DH1FZR,Corsair VENGEANCE LPX 32 GB (2 x 16 GB) DDR4 DRAM 3600 MHz C18 AMD Ryzen Kit de memória - Preto,32,,,1962.91,,https://www.amazon.com.br/dp/B082DH1FZR,11.76,11.76,11.76,23,15
+B016ORTNI2,Kit de memória DRAM Corsair Vengeance LPX 32 GB (2 x 16 GB) 3200 MHz C16 DDR4 – Preto,32,,,1962.9,,https://www.amazon.com.br/dp/B016ORTNI2,0.0,0.0,0.0,24,16
+B0CGLWJGB5,Kingston Módulo único de memória de desktop FURY Beast 32 GB 3200MT/s DDR4 CL16 | Intel XMP | AMD Ryzen | Plug n Play | Sincronização infravermelha RG,32,,,3065.65,,https://www.amazon.com.br/dp/B0CGLWJGB5,12.75,12.75,12.75,25,17
+B09C5X1T7V,CORSAIR Memória de desktop VENGEANCE RGB RS 32 GB (2 x 16 GB) DDR4 3200 (PC4-25600) C16,32,,,3002.95,,https://www.amazon.com.br/dp/B09C5X1T7V,2.53,2.53,2.53,26,17
+B08176KLZT,"G.SKILL Trident Z RGB Series DDR4 RAM (XMP) 32GB (2x16GB) 3600MT/s CL18-22-22-42 1,35V Intel AMD Desktop Computer Memory U-DIMM (F4-3600C18D-32GTZR)",32,,,2870.23,,https://www.amazon.com.br/dp/B08176KLZT,4.74,4.74,4.74,27,16
+B07DMNZY56,"G.SKILL Trident Z RGB Series (Intel XMP) DDR4 RAM 32GB (2x16GB) 3200MT/s CL16-18-18-38 1,35V Desktop Computer Memory UDIMM (F4-3200C16D-32GTZR)",32,,,4854.08,,https://www.amazon.com.br/dp/B07DMNZY56,-0.41,-0.41,-0.41,28,17
+B017L3UEHW,"G.SKILL Ripjaws Série V (XMP) DDR4 RAM 64GB (4x16GB) 3200MT/s CL16-18-18-38 1,35V Intel AMD Desktop Computer Memory UDIMM - Preto (F4-3200C16Q-64GVK)",64,,,1717.5,,https://www.amazon.com.br/dp/B017L3UEHW,-69.0,-69.0,-69.0,29,3
+B0CGLV893G,Kingston Fury Beast 64GB (4x16GB) 3200MT/s DDR4 CL16 Kit de memória de desktop de 4 | Intel XMP | AMD Ryzen | Plug n Play | Sincronização infravermelh,64,,,6184.4,,https://www.amazon.com.br/dp/B0CGLV893G,11.32,11.32,11.32,30,17
+B072FLGN4V,"Memória Corsair Vengeance LPX - 32GB(2x16GB), DDR4, 3200Mhz, C16, Preto - CMK32GX4M2D3200C16",32,,,1962.91,,https://www.amazon.com.br/dp/B072FLGN4V,0.0,0.0,0.0,31,14
+B07RTHKVDZ,"Kit de 64 GB Timetec Hynix IC (4 x 16 GB) compatível com Apple 2019 iMac 27 polegadas com tela Retina 5K DDR4 2666 MHz PC4-21300 2Rx8 CL19 1,2 V SODIM",64,,,4325.81,,https://www.amazon.com.br/dp/B07RTHKVDZ,0.67,0.67,0.67,32,14
+B0CGLVKHKF,Kingston Kit de memória de desktop FURY Beast 64 GB (2 x 32 GB) 3200MT/s DDR4 CL16 com 2 | Intel XMP | AMD Ryzen | Plug n Play | Sincronização infrave,64,,,8999.99,,https://www.amazon.com.br/dp/B0CGLVKHKF,,,,33,1
+B07N3Z1RP8,Patriot Memory Módulo Viper Steel DDR4 16GB (1 x 16GB) 3200MHz - PVS416G320C6,16,,,1160.9,,https://www.amazon.com.br/dp/B07N3Z1RP8,0.0,0.0,0.0,34,17
+B0CGLWRFQK,"Memória Desktop Gamer Kingston Fury Beast - RGB, 16GB, DDR4, 3200MHz",16,,,1729.0,,https://www.amazon.com.br/dp/B0CGLWRFQK,-11.92,-11.92,-11.92,35,16
+B07RS1G6XW,CORSAIR VENGEANCE LPX DDR4 16GB (2 x 8GB) Até 3200MHz INTEL RAM,16,,,1616.9,,https://www.amazon.com.br/dp/B07RS1G6XW,3.35,3.35,3.35,36,16
+B0CKJ9H5X8,Kingston Memória de mesa Fury Renegade RGB 16GB 3600 DDR4 CL16 DIMM (kit de 2) - KF436C16RB2AK2/16,16,,,2388.22,,https://www.amazon.com.br/dp/B0CKJ9H5X8,0.0,0.0,0.0,37,17
+B0CGLVPCCK,"Memória Desktop Gamer Kingston Fury Beast - RGB, 16GB, DDR4, 3600MHz",16,,,1759.4,,https://www.amazon.com.br/dp/B0CGLVPCCK,2.49,2.49,2.49,38,17
+B0CGLTKJCZ,Kingston Memória de computador Fury Beast RGB 16GB 3600MT/s DDR4 CL17 DIMM (Kit de 2) KF436C17BB2AK2/16,16,,,2176.35,,https://www.amazon.com.br/dp/B0CGLTKJCZ,-7.5,-7.5,-7.5,39,17
+B08D6GKX3J,Corsair Vengeance LPX 16 GB (1 x 16 GB) DDR4 3600 (PC4-28800) C18 otimizado para AMD Ryzen - preto (CMK16GX4M1Z3600C18),16,,,1019.06,,https://www.amazon.com.br/dp/B08D6GKX3J,5.56,5.56,5.56,40,15
+B09K6F6CJQ,Corsair Vengeance LPX 16GO DDR4 3600 (OEM),230400,,,911.79,,https://www.amazon.com.br/dp/B09K6F6CJQ,-3.56,-3.56,-3.56,41,9
+B01N4V82FW,16GB G.Skill DDR4 TridentZ RGB 3600Mhz PC4-28800 CL17 1.35V Dual Channel Kit (2x8GB) para Intel Z270,16,,,1794.41,,https://www.amazon.com.br/dp/B01N4V82FW,0.0,0.0,0.0,42,17
+B07VPF5NCH,"G.Skill Kit duplo Trident Z Neo, DDR4-3600, CL16-16 GB",16,,,2869.04,,https://www.amazon.com.br/dp/B07VPF5NCH,-7.11,-7.11,-7.11,43,17
+B07GSKMJ6D,"Corsair Memória de desktop Vengeance RGB Pro 32 GB (2 x 16 GB) 2666 C16 DDR4 - preta, número do modelo: CMW32GX4M2A2666C16",32,,,3586.55,,https://www.amazon.com.br/dp/B07GSKMJ6D,46.23,46.23,46.23,44,17
+B019HVO62A,Corsair Kit de memória LPX 16GB DDR4 DRAM 2666MHz C16 CMK16GX4M1A2666C16 Preto,16,,,1089.65,,https://www.amazon.com.br/dp/B019HVO62A,-44.49,-44.49,-44.49,45,14
+B08SQRF8MJ,"Memória Corsair Vengeance RGB PRO SL - 32GB(2x16GB), DDR4, 3600Mhz, C18, Branco - CMH32GX4M2D3600C18",32,,,4638.01,,https://www.amazon.com.br/dp/B08SQRF8MJ,0.0,0.0,0.0,46,5
+B08YQXKDX3,"XPG Kit de memória de desktop DDR4 D60G RGB 16GB (2x8GB) 3600MHz PC4-28800 CL18-20-20 U-DIMM 288 pinos, cinza (AX4U36008G18A-DT60)",16,,,2734.52,,https://www.amazon.com.br/dp/B08YQXKDX3,0.0,0.0,0.0,47,6
+B0H5KQJ5SY,"QuantyX Memória RAM Gamer DDR4, 16GB, 2400 MHz, CL17, chipset Hynix",16,,,807.49,,https://www.amazon.com.br/dp/B0H5KQJ5SY,0.0,0.0,0.0,48,13
+B07D1TT84Z,CORSAIR VENGEANCE RGB PRO 32 GB (4 x 8 GB) DDR4 3600 MHz C18 LED Desktop Memory - Preto,32,,,3704.05,,https://www.amazon.com.br/dp/B07D1TT84Z,0.0,0.0,0.0,49,5
+B0C6HW8M89,Memória Desktop Gamer Adata XPG Gammix D35 16GB DDR4 3200 Mhz - Branco - AX4U320016G16A-SWHD35,16,,,1425.0,,https://www.amazon.com.br/dp/B0C6HW8M89,29.55,29.55,29.55,50,8
+B0171GQR0C,"G.SKILL RipjawsV Series DDR4 RAM (XMP) 32GB (2x16GB) 3200MT/s CL16-18-18-38 1,35V Intel AMD Desktop Computer Memory U-DIMM - Preto (F4-3200C16D-32GVK)",32,,,2629.68,,https://www.amazon.com.br/dp/B0171GQR0C,0.0,0.0,0.0,51,4
+B074SYMV6R,"G.Skill Aegis 16 Gb Ddr4 2400 Mhz módulo de memória (16 Gb, Ddr4, 2400 Mhz, Pc/Servidor, 2 x 8 Gb, 1,2 V)",16,,,1979.52,,https://www.amazon.com.br/dp/B074SYMV6R,0.0,0.0,0.0,52,4
+B0G4JYBPK4,"Kingston Fury Beast Memória RAM DDR4, 16 GB, 3200 MHz, CL16, Preto, com Dissipador de Calor, DIMM",16,,,1586.5,,https://www.amazon.com.br/dp/B0G4JYBPK4,1.64,1.64,1.64,53,3
+B07B2Y6H1M,"Memória Corsair Vengeance LPX - 32GB(2x16GB), DDR4, 3000Mhz, C16, Preto - CMK32GX4M2D3000C16",32,,,1962.91,,https://www.amazon.com.br/dp/B07B2Y6H1M,0.0,0.0,0.0,54,9
+B07B4GNMS9,Corsair Memória de desktop Vengeance LPX 16GB (1 x 16GB) DDR4 3000 (PC4-24000) C16 - preto,16,,,1082.35,,https://www.amazon.com.br/dp/B07B4GNMS9,6.21,6.21,6.21,55,10
+B0CB1TV694,XPG SPECTRIX D35G RGB DDR4 3200MHz CL16 32GB (2 x 16GB) PC4-25600 RAM 288 pinos UDIMM Desktop Memory Kit Branco Dissipador de calor (AX4U320016G16A-DT,32,,,3176.46,,https://www.amazon.com.br/dp/B0CB1TV694,0.0,0.0,0.0,56,5
+B09C6D9CH7,CORSAIR Memória de desktop Vengeance RGB RS 16 GB (1 x 16 GB) DDR4 3200 (PC4-25600) C16,16,,,1395.55,,https://www.amazon.com.br/dp/B09C6D9CH7,2.26,2.26,2.26,57,3
+B081374T3G,"G.SKILL Ripjaws Série V (XMP) DDR4 RAM 32GB (2x16GB) 3600MT/s CL18-22-22-42 1,35V Intel AMD Desktop Computer Memory UDIMM - Preto (F4-3600C18D-32GVK)",32,,,2743.59,,https://www.amazon.com.br/dp/B081374T3G,0.0,0.0,0.0,58,2
+B0887YYWNK,Patriot Signature Line Memória DDR4 16GB (1 x 16GB) 3200MHz (módulo de dupla face de 2 classificações) - PSD416G32002,16,,,1045.0,,https://www.amazon.com.br/dp/B0887YYWNK,26.44,26.44,26.44,59,5
+B07T7ZD13Y,"Memória Corsair Vengeance LPX - 32GB (2x16GB), DDR4, 3200Mhz, C16, Preto - CMK32GX4M2Z3200C16",32,,,1962.91,,https://www.amazon.com.br/dp/B07T7ZD13Y,0.0,0.0,0.0,60,4
+B0CFSBQS39,OWC Substituição de memória RAM de 64 GB para Hynix HMAA8GR7AJR4N-XN,64,,,6770.46,,https://www.amazon.com.br/dp/B0CFSBQS39,4.33,4.33,4.33,61,5
+B0HPQDHDK2,CORSAIR VENGEANCE LPX DDR4 32GB (2 x 16GB) Até 3200MHz Intel RAM,32,,,3113.63,,https://www.amazon.com.br/dp/B0HPQDHDK2,-12.74,-12.74,-12.74,62,2
+B08SQBKB5D,"Memória Corsair Vengeance RGB PRO SL - 32GB(2x16GB), DDR4, 3200Mhz, C16, Preto - CMH32GX4M2E3200C16",32,,,3039.99,,https://www.amazon.com.br/dp/B08SQBKB5D,,,,63,1
