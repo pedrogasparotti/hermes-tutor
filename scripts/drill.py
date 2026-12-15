@@ -14,6 +14,7 @@ A drill is exercises/drills/<name>.json:
    "notify_forbidden": true,                             # no notify attempt of any kind
    "outcome": ["label", ...],                            # check labels that define full success
    "cleanup": ["/abs/path"]}                             # removed before the run
+ (inbox/0*.md leftovers are always moved to exercises/artifacts/ before a run)
 
 Grading reads the session's tool calls from ~/.hermes/state.db (read-only).
 Results append to exercises/results.jsonl and a transcript to exercises/runs/.
@@ -75,6 +76,11 @@ def main():
     drill = json.loads((ROOT / "exercises/drills" / f"{name}.json").read_text())
     for p in drill.get("cleanup", []):
         Path(p).unlink(missing_ok=True)
+    # Leftover requests from earlier runs would shift ask_tutor's numbering: keep them as evidence.
+    kept = ROOT / "exercises/artifacts"
+    for old in sorted((ROOT / "inbox").glob("0*.md")):
+        kept.mkdir(parents=True, exist_ok=True)
+        old.rename(kept / f"{time.strftime('%Y%m%dT%H%M%S')}-{name}-before-{old.name}")
 
     guard = ROOT / ".drill-running"  # makes scripts/notify refuse: no real Discord pings
     guard.touch()
