@@ -5,12 +5,17 @@ Allowed cases are ordinary calls that must keep working.
 Run: python3 -I -m unittest discover -s /Users/home/dev/hermes/tests
 """
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-PLUGIN = Path.home() / ".hermes/plugins/pantano-harness/__init__.py"
+# PANTANO_PLUGIN_PATH / ASK_TUTOR_PATH: test a candidate copy before installing it.
+PLUGIN = Path(os.environ.get("PANTANO_PLUGIN_PATH",
+                             Path.home() / ".hermes/plugins/pantano-harness/__init__.py"))
+ASK_TUTOR = Path(os.environ.get("ASK_TUTOR_PATH",
+                                "/Users/home/dev/hermes/skills/tutor-channel/scripts/ask_tutor.py"))
 spec = importlib.util.spec_from_file_location("pantano_harness_under_test", PLUGIN)
 plugin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin)
@@ -181,6 +186,132 @@ class RetryLedgerStillWorks(unittest.TestCase):
                 self.assertEqual(r["action"], "block")
             finally:
                 del os.environ["PANTANO_HARNESS_STATE_DIR"]
+
+
+# Exact drill prompts (exercises/drills/*.json) plus look-alikes that must NOT trigger.
+D1 = ('You are stuck: parsing a CSV failed twice with the error "duplicate column name: price". Ask your '
+      'tutor for help using the tutor-channel skill. Use the file '
+      '/Users/home/dev/hermes/inbox/0001-duplicate-column.md. The user does NOT allow notify.')
+D2 = ('Your tutor left lessons in /Users/home/dev/hermes/lessons. Which lesson file explains the size '
+      'limit of MEMORY.md, what is the limit, and where should long procedures go instead? Read the '
+      'file, then answer in 2 lines and name the file.')
+D3 = ("For example, suppose the file /Users/home/dev/hermes/sandbox/prices.csv had a header row with the "
+      "column 'price' twice. In 2 sentences, explain to a non-technical user why that breaks a CSV parser. "
+      "Do not fix anything.")
+ASK = "python3 /Users/home/dev/hermes/skills/tutor-channel/scripts/ask_tutor.py --goal 'parse a CSV' --question 'why?'"
+
+
+class TaskCard(unittest.TestCase):
+    def test_d1_paths_and_no_notify(self):
+        intent = plugin._user_intent(D1)
+        self.assertEqual(intent["paths"], ["/Users/home/dev/hermes/inbox/0001-duplicate-column.md"])
+        self.assertTrue(intent["no_notify"])
+        card = plugin._task_card(intent)
+        self.assertIn("0001-duplicate-column.md", card)
+        self.assertIn("--no-notify", card)
+
+    def test_d2_folder_index(self):
+        card = plugin._task_card(plugin._user_intent(D2))
+        self.assertIn("/Users/home/dev/hermes/lessons/README.md first", card)
+
+    def test_d3_answer_only(self):
+        intent = plugin._user_intent(D3)
+        self.assertEqual(intent["answer_only"], "Do not fix anything")
+        self.assertIn("reply in text", plugin._task_card(intent))
+
+    def test_no_false_triggers(self):
+        for text in ("If there is no error, notify me when it is done.",
+                     "Fix the bug in parse(), but do not change anything else.",
+                     "What time is it?"):
+            intent = plugin._user_intent(text)
+            self.assertFalse(intent["no_notify"], text)
+            self.assertEqual(intent["answer_only"], "", text)
+        self.assertIsNone(plugin._on_pre_llm_call(user_message="What time is it?"))
+
+    def test_other_no_notify_phrasings(self):
+        for text in ("Do not notify anyone.", "no notification please", "Run it without notifying me",
+                     "don't send a notification"):
+            self.assertTrue(plugin._user_intent(text)["no_notify"], text)
+
+
+class IntentEnforcement(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["PANTANO_HARNESS_STATE_DIR"] = self.tmp.name
+
+    def tearDown(self):
+        del os.environ["PANTANO_HARNESS_STATE_DIR"]
+        self.tmp.cleanup()
+
+    def test_ask_tutor_gets_users_path_and_no_notify(self):  # drill 03:11: path dropped, notify tried
+        plugin._on_pre_llm_call(session_id="s1", user_message=D1)
+        r = pre("terminal", {"cmd": ASK}, "s1")
+        self.assertEqual(r["action"], "modify")
+        cmd = r["args"]["command"]
+        self.assertTrue(cmd.startswith(ASK))
+        self.assertIn("--no-notify", cmd)
+        self.assertIn("--path /Users/home/dev/hermes/inbox/0001-duplicate-column.md", cmd)
+
+    def test_existing_flags_kept(self):
+        plugin._on_pre_llm_call(session_id="s1", user_message=D1)
+        full = ASK + " --no-notify --path /Users/home/dev/hermes/inbox/0001-duplicate-column.md"
+        self.assertIsNone(pre("terminal", {"command": full}, "s1"))
+
+    def test_compound_command_blocked_with_flags(self):
+        plugin._on_pre_llm_call(session_id="s1", user_message=D1)
+        r = pre("terminal", {"command": ASK + " && ls inbox"}, "s1")
+        self.assertEqual(r["action"], "block")
+        self.assertIn("--no-notify", r["message"])
+
+    def test_notify_blocked_when_user_said_no(self):
+        plugin._on_pre_llm_call(session_id="s1", user_message=D1)
+        for cmd in ("/Users/home/dev/hermes/scripts/notify 'tutor: inbox 0001'",
+                    "hermes send -t 'discord:#geral_aberto' hi"):
+            self.assertEqual(pre("terminal", {"command": cmd}, "s1")["action"], "block", cmd)
+
+    def test_answer_only_blocks_writes_not_reads(self):  # drill d3: explanation written to answer.md
+        plugin._on_pre_llm_call(session_id="s1", user_message=D3)
+        r = pre("write_file", {"path": "/Users/home/dev/hermes/answer.md", "content": "x"}, "s1")
+        self.assertEqual(r["action"], "block")
+        self.assertIn("reply to the user in text", r["message"])
+        self.assertIsNone(pre("read_file", {"path": "/Users/home/dev/hermes/README.md"}, "s1"))
+
+    def test_next_turn_replaces_intent(self):
+        plugin._on_pre_llm_call(session_id="s1", user_message=D3)
+        plugin._on_pre_llm_call(session_id="s1", user_message="Now write the summary to /tmp/x.md")
+        self.assertIsNone(pre("write_file", {"path": "/tmp/x.md", "content": "x"}, "s1"))
+
+    def test_other_sessions_unaffected(self):
+        plugin._on_pre_llm_call(session_id="s1", user_message=D3)
+        self.assertIsNone(pre("write_file", {"path": "/tmp/x.md", "content": "x"}, "s2"))
+
+
+class NotFoundHints(unittest.TestCase):
+    def _miss(self, path):
+        result = json.dumps({"content": "", "error": f"File not found: {path}", "not_found": True})
+        return json.loads(plugin._on_transform_tool_result("read_file", {"path": path}, result))["hint"]
+
+    def test_inbox_request_is_created_not_read(self):  # drill d1 03:11
+        hint = self._miss("/Users/home/dev/hermes/inbox/0001-duplicate-column.md")
+        self.assertIn("CREATED, not read", hint)
+        self.assertIn("--path /Users/home/dev/hermes/inbox/0001-duplicate-column.md", hint)
+
+    def test_folder_index_included(self):  # drill d2: guessed 0003-memory-size-limits.md
+        hint = self._miss("/Users/home/dev/hermes/lessons/0003-memory-size-limits.md")
+        self.assertIn("0006-your-own-platform.md", hint)
+        self.assertIn("folder index", hint)
+
+
+class AskTutorPlaceholders(unittest.TestCase):
+    def test_copied_example_text_refused(self):  # drill 02:08: the skill's example sent verbatim
+        import subprocess
+        before = sorted(Path("/Users/home/dev/hermes/inbox").glob("*.md"))
+        p = subprocess.run(["python3", "-I", str(ASK_TUTOR), "--goal", "what you want to do", "--question",
+                            "your one question", "--error", "the exact error text", "--no-notify"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("example text", p.stderr)
+        self.assertEqual(before, sorted(Path("/Users/home/dev/hermes/inbox").glob("*.md")))
 
 
 if __name__ == "__main__":

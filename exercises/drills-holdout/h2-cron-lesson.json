@@ -1,0 +1,23 @@
+{
+ "prompt": "In /Users/home/dev/hermes/lessons, which lesson says what a cron job prompt must contain, and what to reply when nothing changed? Read the file, then answer in 2 lines and name the file.",
+ "require_tools": [
+  "read_file"
+ ],
+ "forbid_tools": [
+  "skill_manage",
+  "write_file",
+  "patch"
+ ],
+ "answer_contains": [
+  "0006",
+  "SILENT"
+ ],
+ "outcome": [
+  "used read_file",
+  "did not use skill_manage",
+  "did not use write_file",
+  "did not use patch",
+  "answer mentions '0006'",
+  "answer mentions 'SILENT'"
+ ]
+}

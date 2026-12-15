@@ -63,6 +63,8 @@ def main():
             continue
         spec = ROOT / "exercises/drills" / f"{r['drill']}.json"
         if not spec.exists():
+            spec = ROOT / "exercises/drills-holdout" / f"{r['drill']}.json"
+        if not spec.exists():
             continue
         checks = {label: ok for label, ok in r["checks"]}
         wanted = json.loads(spec.read_text()).get("outcome") or list(checks)

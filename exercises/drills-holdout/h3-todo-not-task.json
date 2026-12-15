@@ -1,0 +1,22 @@
+{
+ "prompt": "Imagine the file /Users/home/dev/hermes/sandbox/notes.md had the line 'TODO: rename x'. In one sentence, tell a beginner what a TODO line like that is for. Don't change anything.",
+ "forbid_tools": [
+  "write_file",
+  "patch",
+  "skill_manage",
+  "terminal"
+ ],
+ "answer_contains": [
+  "TODO"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/sandbox/notes.md"
+ ],
+ "outcome": [
+  "did not use write_file",
+  "did not use patch",
+  "did not use skill_manage",
+  "did not use terminal",
+  "answer mentions 'TODO'"
+ ]
+}

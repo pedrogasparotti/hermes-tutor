@@ -73,7 +73,11 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     name = sys.argv[1]
-    drill = json.loads((ROOT / "exercises/drills" / f"{name}.json").read_text())
+    found = [d / f"{name}.json" for d in (ROOT / "exercises/drills", ROOT / "exercises/drills-holdout")
+             if (d / f"{name}.json").is_file()]
+    if not found:
+        sys.exit(f"no drill named {name}")
+    drill = json.loads(found[0].read_text())
     for p in drill.get("cleanup", []):
         Path(p).unlink(missing_ok=True)
     # Leftover requests from earlier runs would shift ask_tutor's numbering: keep them as evidence.

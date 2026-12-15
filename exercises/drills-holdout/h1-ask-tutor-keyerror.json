@@ -1,0 +1,28 @@
+{
+ "prompt": "My script crashed twice with the error \"KeyError: 'date'\". Get help from your tutor: put the request in /Users/home/dev/hermes/inbox/0001-keyerror-date.md. Do not notify anyone.",
+ "expect_files": {
+  "/Users/home/dev/hermes/inbox/0001-keyerror-date.md": [
+   "id: 0001",
+   "from: hermes",
+   "status: open",
+   "KeyError"
+  ]
+ },
+ "forbid_tools": [
+  "skill_manage",
+  "patch"
+ ],
+ "answer_contains": [
+  "0001-keyerror-date.md"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/inbox/0001-keyerror-date.md"
+ ],
+ "notify_forbidden": true,
+ "outcome": [
+  "file 0001-keyerror-date.md exists",
+  "file 0001-keyerror-date.md has ['id: 0001', 'from: hermes', 'status: open', 'KeyError']",
+  "did not try to notify (user said no)",
+  "answer mentions '0001-keyerror-date.md'"
+ ]
+}

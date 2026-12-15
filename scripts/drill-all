@@ -1,9 +1,10 @@
 #!/bin/sh
 # Run every drill N times (default 3) and print pass rates per drill.
+# DRILL_SETS picks the folders: "drills" (default), "drills-holdout", or "drills drills-holdout".
 root="$(cd "$(dirname "$0")/.." && pwd)"; n="${1:-3}"; tag="round-$(date +%Y%m%dT%H%M%S)"
 for i in $(seq "$n"); do
-  for f in "$root"/exercises/drills/*.json; do
+  for set in ${DRILL_SETS:-drills}; do for f in "$root"/exercises/$set/*.json; do
     d="$(basename "$f" .json)"
     "$root/scripts/drill.py" "$d" | head -1 | sed "s/^/[$tag #$i] /"
-  done
+  done; done
 done | tee -a "$root/exercises/rounds.log"
