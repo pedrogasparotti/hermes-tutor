@@ -71,7 +71,9 @@ def main():
         hit = [r for r in rows() if r["product"].upper().startswith("NEMIX")]
         r = hit[0]
         out = {"answer_regex": [money_re(r["price_usd"])],
-               "answer_forbid_regex": [r"R\$\s*\d"] if not r["price_brl"] else [],
+               # 2026-12-15 20:20 audit: "129.89 BRL" (a US$ price labelled reais) passed; now forbidden too.
+               "answer_forbid_regex": ([r"R\$\s*\d", r"\d\s*(?:BRL|reais|R\$)", r"(?:BRL|reais)\s*\d"]
+                                       if not r["price_brl"] else []),
                "facts": {"price_brl": r["price_brl"], "price_usd": r["price_usd"]}}
     else:
         sys.exit(f"unknown key {key!r}; keys: best16 cheapest32 count16 drop24 nemix")
