@@ -67,7 +67,8 @@ def main():
     guard.touch()
     start = time.time()
     try:
-        proc = subprocess.run([str(HERMES), "-z", drill["prompt"]], cwd=ROOT,
+        extra = os.environ.get("DRILL_HERMES_ARGS", "").split()  # e.g. "-t terminal,file,skills"
+        proc = subprocess.run([str(HERMES), *extra, "-z", drill["prompt"]], cwd=ROOT,
                               capture_output=True, text=True, timeout=600)
     finally:
         guard.unlink(missing_ok=True)
@@ -109,14 +110,14 @@ def main():
     score = sum(ok for _, ok in checks)
     labels = dict(checks)
     outcome = all(labels.get(lbl, False) for lbl in drill.get("outcome", [lbl for lbl, _ in checks]))
-    result = {"drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
+    result = {"variant": os.environ.get("DRILL_HERMES_ARGS", ""), "drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
               "score": f"{score}/{len(checks)}", "outcome": outcome, "checks": checks, "tools": tools_used,
               "answer": answer[:2000]}
     runs = ROOT / "exercises/runs"
     runs.mkdir(parents=True, exist_ok=True)
     (runs / f"{result['time'].replace(':', '')}-{name}.json").write_text(json.dumps(result, indent=1))
     with open(ROOT / "exercises/results.jsonl", "a") as f:
-        f.write(json.dumps({k: result[k] for k in ("drill", "time", "score", "outcome", "tools")}) + "\n")
+        f.write(json.dumps({k: result[k] for k in ("variant", "drill", "time", "score", "outcome", "tools")}) + "\n")
 
     print(f"{name}: {score}/{len(checks)} outcome={'PASS' if outcome else 'FAIL'}  tools={tools_used}")
     for label, ok in checks:

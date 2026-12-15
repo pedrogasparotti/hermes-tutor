@@ -7,6 +7,7 @@ usage:
       [--error "exact error text"] [--tried "real tool calls, one per line"] \
       [--path /Users/home/dev/hermes/inbox/0001-slug.md] [--no-notify]
 
+Short form: ask_tutor.py some free text describing the problem
 Prints the path that now exists, or exits non-zero with the reason.
 """
 import argparse
@@ -32,13 +33,25 @@ def next_number() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--goal", required=True)
-    ap.add_argument("--question", required=True)
+    ap.add_argument("text", nargs="*", help="free text, used when --goal/--question are missing")
+    ap.add_argument("--goal")
+    ap.add_argument("--question")
     ap.add_argument("--error", default="none")
     ap.add_argument("--tried", default="nothing yet")
     ap.add_argument("--path", help="exact inbox path the user asked for")
     ap.add_argument("--no-notify", action="store_true", help="the user said no to notify")
-    a = ap.parse_args()
+    # A weak model often breaks shell quoting ("... the error "x" ..."). Stray words are not an
+    # error: they become part of the request text, so the call still writes something useful.
+    a, stray = ap.parse_known_args()
+    text = " ".join([*a.text, *stray]).strip()
+    a.goal = (a.goal or text[:80] or "").strip()
+    a.question = (a.question or text or a.goal or "").strip()
+    if text and a.question != text and text not in a.question:
+        a.question = f"{a.question} {text}"
+    if not a.goal:
+        print("refused: say what you need, e.g. --goal \"parse a CSV\" --question \"how do I fix X?\"",
+              file=sys.stderr)
+        return 2
 
     if a.path:
         path = Path(a.path).expanduser()

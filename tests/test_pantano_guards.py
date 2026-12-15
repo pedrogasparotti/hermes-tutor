@@ -68,7 +68,82 @@ class Allows(unittest.TestCase):
                                              "content": "id: 0001"}))
 
 
+class Repairs(unittest.TestCase):
+    def test_terminal_cmd_alias(self):  # drill 01:19, sent 6x as cmd=
+        r = pre("terminal", {"cmd": "cat /Users/home/dev/hermes/inbox/0001-duplicate-column.md"})
+        self.assertEqual(r, {"action": "modify",
+                             "args": {"command": "cat /Users/home/dev/hermes/inbox/0001-duplicate-column.md"}})
+
+    def test_search_files_glob_becomes_file_search(self):  # drill 01:14: rg regex parse error
+        r = pre("search_files", {"pattern": "*.md", "path": "/Users/home/dev/hermes/lessons"})
+        self.assertEqual(r["args"], {"target": "files"})
+
+    def test_search_files_query_alias_and_leading_star(self):  # drill 01:19
+        r = pre("search_files", {"query": "*duplicate column name: price"})
+        self.assertEqual(r["args"], {"pattern": "duplicate column name: price"})
+
+    def test_correct_calls_not_modified(self):
+        self.assertIsNone(pre("terminal", {"command": "ls"}))
+        self.assertIsNone(pre("search_files", {"pattern": "size limit", "path": "/x"}))
+        self.assertIsNone(pre("search_files", {"pattern": "*.md", "target": "files"}))
+
+
+class ErrorClasses(unittest.TestCase):
+    def test_parameter_list_is_not_a_timeout(self):
+        msg = ("terminal is missing required argument(s): command. The tool was NOT invoked. "
+               "Valid parameters: command, background, timeout, workdir.")
+        self.assertEqual(plugin._error_class({"error": msg}), "bad-arguments")
+
+    def test_real_timeout_still_classified(self):
+        self.assertEqual(plugin._error_class({"error": "Command timed out after 180s"}), "timeout")
+
+
+class Transform(unittest.TestCase):
+    def test_missing_file_lists_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("0001-a.md", "0006-your-own-platform.md", ".hidden"):
+                Path(d, n).write_text("x")
+            out = plugin._on_transform_tool_result(
+                "read_file", {"path": f"{d}/lesson-07-memory.md"},
+                '{"content": "", "error": "File not found: x"}')
+            self.assertIn("0006-your-own-platform.md", out)
+            self.assertNotIn(".hidden", out)
+
+    def test_hidden_tree_not_listed(self):
+        out = plugin._on_transform_tool_result(
+            "read_file", {"path": str(Path.home() / ".ssh/nope")}, '{"error": "File not found: x"}')
+        self.assertIsNone(out)
+
+    def test_other_results_untouched(self):
+        self.assertIsNone(plugin._on_transform_tool_result("read_file", {"path": "/x"}, '{"content": "hi"}'))
+
+
 class RetryLedgerStillWorks(unittest.TestCase):
+    def _fail(self, tool, args, error, sid="s1", status=None):
+        plugin._on_post_tool_call(tool, args, result={"error": error}, session_id=sid, status=status)
+
+    def test_argument_mistakes_do_not_lock_the_tool(self):  # drill 01:19 lockout
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["PANTANO_HARNESS_STATE_DIR"] = d
+            try:
+                bad = "missing required argument(s): command. The tool was NOT invoked. Valid parameters: timeout"
+                self._fail("terminal", {"cmd": "cat a"}, bad)
+                self._fail("terminal", {"cmd": "cat b"}, bad)
+                self.assertNotEqual((pre("terminal", {"command": "python3 x.py"}, "s1") or {}).get("action"),
+                                    "block")
+            finally:
+                del os.environ["PANTANO_HARNESS_STATE_DIR"]
+
+    def test_blocked_calls_are_not_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["PANTANO_HARNESS_STATE_DIR"] = d
+            try:
+                for _ in range(5):
+                    self._fail("read_file", {"path": "/n"}, "pantano-harness blocked", status="blocked")
+                self.assertIsNone(pre("read_file", {"path": "/n"}, "s1"))
+            finally:
+                del os.environ["PANTANO_HARNESS_STATE_DIR"]
+
     def test_third_identical_failure_blocked(self):
         with tempfile.TemporaryDirectory() as d:
             os.environ["PANTANO_HARNESS_STATE_DIR"] = d

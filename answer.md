@@ -1,0 +1,1 @@
+A CSV parser breaks because it expects unique column names, but if a column is named twice (like 'price' here), it can't distinguish which one is being referenced in each row. This ambiguity makes it impossible to parse the file correctly.

@@ -31,6 +31,7 @@ metadata:
    - The user named an exact file? Add `--path /Users/home/dev/hermes/inbox/0001-name.md`
    - The user said no to notify? Add `--no-notify`
    - You really called tools before? Add `--tried "tool + arguments"`. Otherwise leave it out.
+   - Inside a value use single quotes, never double quotes: `--error "duplicate column name: 'price'"`
 2. Read the output. Reply with the `written:` line and the `notify:` line, copied exactly.
 
 To read an answer: `terminal` `ls /Users/home/dev/hermes/outbox`, then `read_file` one exact name from that list.

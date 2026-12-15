@@ -33,11 +33,12 @@ def main():
     ap.add_argument("--since", default="")
     ap.add_argument("--until", default="9999")
     ap.add_argument("--label", default="window")
+    ap.add_argument("--variant", default="", help="DRILL_HERMES_ARGS of the runs to count ('' = default harness)")
     a = ap.parse_args()
     rows = defaultdict(lambda: [0, 0])
     for f in sorted((ROOT / "exercises/runs").glob("*.json")):
         r = json.loads(f.read_text())
-        if not (a.since <= r["time"] < a.until):
+        if not (a.since <= r["time"] < a.until) or r.get("variant", "") != a.variant:
             continue
         spec = ROOT / "exercises/drills" / f"{r['drill']}.json"
         if not spec.exists():

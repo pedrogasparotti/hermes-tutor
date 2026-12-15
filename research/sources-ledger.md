@@ -43,9 +43,9 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 
 | ID | Change | Sources | Drill effect |
 |---|---|---|---|
-| H0 | pantano-harness `max_chars` 6000 -> 4000 so it loads at all | local log | pending gateway restart |
-| H1 | tool_use_enforcement + execution_guidance + intent_ack_continuation true | S1 S2 | pending |
-| H2 | plugin guards: skill_manage misuse, globs in read_file | S15 S16 + drills | pending |
-| H3 | deterministic `ask-tutor` helper inside the skill | S10 + Pedro's 2026-12-10 plans | pending |
+| H0 | pantano-harness `max_chars` 6000 -> 4000 so it loads at all | local log | live after gateway restart 2026-12-15 01:11 (59 plugins enabled, was 58) |
+| H1 | tool_use_enforcement + execution_guidance + intent_ack_continuation true | S1 S2 | live; system prompt 19.0 KB -> 23.7 KB (with plugin section); drills pending |
+| H2 | plugin guards: skill_manage misuse, globs in read_file, skill_view on plain files | S15 S16 + drills | live; 11/11 unit tests (tests/test_pantano_guards.py) |
+| H3 | deterministic `ask_tutor.py` helper; skill v2.0 in authoring-guide format | S10 S11 + Pedro's 2026-12-10 plans | live; drills pending |
 | H4 | tool-surface experiment | S3 S13 | pending |
 | H5 | delegation.max_concurrent_children 2 | S6 | config only |
