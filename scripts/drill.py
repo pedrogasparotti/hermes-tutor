@@ -122,19 +122,27 @@ def main():
     if sv:
         checks.append(("skill_view called alone (lesson 2)", all(c["batch_size"] == 1 for c in sv)))
 
+    # Infrastructure, not behaviour: a run during which the Mac slept is not evidence either way.
+    slept = False
+    try:
+        log = (Path.home() / ".hermes/logs/agent.log").read_text(errors="replace")
+        slept = bool(sid) and any(sid in line and "Computer slept" in line for line in log.splitlines()[-5000:])
+    except OSError:
+        pass
     score = sum(ok for _, ok in checks)
     labels = dict(checks)
     outcome = all(labels.get(lbl, False) for lbl in drill.get("outcome", [lbl for lbl, _ in checks]))
     result = {"variant": os.environ.get("DRILL_HERMES_ARGS", ""), "drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
-              "score": f"{score}/{len(checks)}", "outcome": outcome, "checks": checks, "tools": tools_used,
+              "score": f"{score}/{len(checks)}", "outcome": outcome, "valid": not slept, "checks": checks, "tools": tools_used,
               "answer": answer[:2000]}
     runs = ROOT / "exercises/runs"
     runs.mkdir(parents=True, exist_ok=True)
     (runs / f"{result['time'].replace(':', '')}-{name}.json").write_text(json.dumps(result, indent=1))
     with open(ROOT / "exercises/results.jsonl", "a") as f:
-        f.write(json.dumps({k: result[k] for k in ("variant", "drill", "time", "score", "outcome", "tools")}) + "\n")
+        f.write(json.dumps({k: result[k] for k in ("variant", "drill", "time", "score", "outcome", "valid", "tools")}) + "\n")
 
-    print(f"{name}: {score}/{len(checks)} outcome={'PASS' if outcome else 'FAIL'}  tools={tools_used}")
+    print(f"{name}: {score}/{len(checks)} outcome={'PASS' if outcome else 'FAIL'}"
+          f"{'' if not slept else ' INVALID(slept)'}  tools={tools_used}")
     for label, ok in checks:
         print(f"  {'PASS' if ok else 'FAIL'}  {label}")
     print("answer:", answer[:600])

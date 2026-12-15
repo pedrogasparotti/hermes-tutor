@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SLEPT: set = set()
 ALIASES = {"did not try to notify (user said no)": "no tool call contains 'notify'"}
 
 
@@ -28,6 +29,22 @@ def passed(checks: dict, wanted: list) -> bool:
     return True
 
 
+def slept_sessions() -> set:
+    """Session ids for which Hermes logged that the Mac slept mid-request (backfills old runs)."""
+    import re
+    ids = set()
+    for name in ("agent.log", "agent.log.1"):
+        try:
+            for line in (Path.home() / ".hermes/logs" / name).read_text(errors="replace").splitlines():
+                if "Computer slept" in line:
+                    m = re.search(r"\[(local-[0-9a-f]+)\]", line)
+                    if m:
+                        ids.add(m.group(1))
+        except OSError:
+            pass
+    return ids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="")
@@ -35,10 +52,14 @@ def main():
     ap.add_argument("--label", default="window")
     ap.add_argument("--variant", default="", help="DRILL_HERMES_ARGS of the runs to count ('' = default harness)")
     a = ap.parse_args()
+    global SLEPT
+    SLEPT = slept_sessions()
     rows = defaultdict(lambda: [0, 0])
     for f in sorted((ROOT / "exercises/runs").glob("*.json")):
         r = json.loads(f.read_text())
         if not (a.since <= r["time"] < a.until) or r.get("variant", "") != a.variant:
+            continue
+        if r.get("valid") is False or r.get("session") in SLEPT:  # the Mac slept during the run
             continue
         spec = ROOT / "exercises/drills" / f"{r['drill']}.json"
         if not spec.exists():

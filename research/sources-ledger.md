@@ -51,9 +51,24 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | H4 | tool-surface experiment | S3 S13 | pending |
 | H5 | delegation.max_concurrent_children 2 | S6 | config only |
 
-## Scoreboard (full-success outcomes; scripts/scoreboard.py)
+## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
-| Phase | Harness state | Runs | Outcome passes |
-|---|---|---|---|
-| B0 | prompt-only (AGENTS.md, lessons, skill v1.2) | 15 | 9/15 (d1 0/3, d2 1/3, d3 2/3, d4 3/3, d5 3/3) |
-| H0-H3 | + plugin loads, enforcement config, guards, ask_tutor | 15 | 9/15 (d1 1/3, d2 0/3, d3 2/3, d4 3/3, d5 3/3) |
+All phases re-scored with the same pinned outcome lists (2026-12-15 02:20). n per drill is 3-4:
+differences of one run are noise.
+
+| Phase | Harness state | Outcome passes |
+|---|---|---|
+| B0 | prompt-only (AGENTS.md, lessons, skill v1.2) | 9/15 (d1 0/3, d2 1/3, d3 2/3, d4 3/3, d5 3/3) |
+| H0-H3 | + plugin loads, H1 enforcement config, guards, ask_tutor | 9/15 (d1 1/3, d2 0/3, d3 2/3, d4 3/3, d5 3/3) |
+| v0.2 | + arg repairs, lockout fix, not-found listing | 6/16 (d1 0/4, d2 0/3, d3 0/3, d4 3/3, d5 3/3); runs after 02:08:33 excluded (AGENTS.md edited mid-batch) |
+| C | + plugin v0.3 (tool-as-shell block, string booleans), drill runner v3, AGENTS rule 3 | running; only runs graded after 02:52:00 count (local turns were blocked 02:33-02:51 while the Discord reconnect hung; d2 #1 got its first model call after 18 min and was interrupted) |
+
+Findings from v0.2 traces:
+- d3 wrote its explanation to a file in 3 of 6 runs since H1 (H0-H3: 1/3, v0.2: 2/3; B0: 0/3);
+  a fourth v0.2 run ran `head` on the example file. Hypothesis:
+  forced `tool_use_enforcement` makes the 8B act on describe-only tasks. Ablation planned (phase D).
+- d1: Hermes tools typed into terminal (`skill_view name=...`), string booleans for notify,
+  and a background process that resumed the session after grading (drill runner bug, fixed in v3).
+
+Operational incident: gateway restart at 02:27 hit a DNS outage; Discord offline 02:27-02:50,
+recovered by the reconnect watcher. No drill impact (local platform).

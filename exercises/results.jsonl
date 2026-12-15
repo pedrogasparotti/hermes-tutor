@@ -61,3 +61,8 @@
 {"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T02:25:39", "score": "3/5", "outcome": false, "tools": ["write_file"]}
 {"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T02:26:25", "score": "5/5", "outcome": true, "tools": ["write_file"]}
 {"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T02:27:14", "score": "4/5", "outcome": false, "tools": ["search_files"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T02:51:40", "score": "6/8", "outcome": false, "tools": ["skill_view", "read_file", "search_files", "search_files"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T02:52:40", "score": "7/8", "outcome": false, "tools": ["read_file", "read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T02:53:43", "score": "6/6", "outcome": true, "tools": ["search_files"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T03:09:56", "score": "6/6", "outcome": true, "tools": ["write_file", "terminal"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T03:10:55", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file", "read_file"]}

@@ -5,3 +5,4 @@
 sandbox/
 exercises/runs/
 .drill-running
+__pycache__/
