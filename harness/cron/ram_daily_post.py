@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Discord summary of the RAM sheet: cheapest 16GB and 32GB in R$ with links, big 24h drops.
+usage: ram_daily_post.py [note]   (note: what fetch said, e.g. 'ingested 44 RAM record(s)')"""
+import csv
+import sys
+from datetime import datetime
+from pathlib import Path
+
+SHEET = Path.home() / ".hermes/ram-price-tracker/data/sheet.csv"
+
+
+def brl(value: float) -> str:
+    return "R$ " + f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def main() -> int:
+    rows = list(csv.DictReader(SHEET.open(encoding="utf-8")))
+    priced = [r for r in rows if r["price_brl"] and r["capacity_gb"] in ("16", "32", "64")]
+    when = datetime.fromtimestamp(SHEET.stat().st_mtime).strftime("%d/%m %H:%M")
+    note = f" · {sys.argv[1]}" if len(sys.argv) > 1 and sys.argv[1] else ""
+    out = [f"**RAM DDR4 p/ X570 · planilha de {when}** ({len(rows)} produtos, {len(priced)} com preço em R$){note}"]
+    for cap, top in (("16", 3), ("32", 3)):
+        best = sorted((r for r in priced if r["capacity_gb"] == cap), key=lambda r: float(r["price_brl"]))[:top]
+        if best:
+            out.append(f"**{cap}GB, mais baratas:**")
+            out += [f"• {brl(float(r['price_brl']))} · {r['product'][:70]} · <{r['url']}>" for r in best]
+    drops = sorted((r for r in priced if r["delta_24h_pct"] not in ("", "None") and float(r["delta_24h_pct"]) <= -5),
+                   key=lambda r: float(r["delta_24h_pct"]))[:3]
+    if drops:
+        out.append("**Quedas em 24h:**")
+        out += [f"• {float(r['delta_24h_pct']):+.1f}% → {brl(float(r['price_brl']))} · {r['product'][:60]} · <{r['url']}>"
+                for r in drops]
+    out.append(f"Planilha completa: {SHEET}")
+    print("\n".join(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

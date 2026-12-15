@@ -12,6 +12,14 @@ What it does, in order of the incident:
    wrong job, repairs argument names, lists a folder (and its README index) when a
    read misses, and a per-turn task card: exact paths and the user's "no" are
    repeated next to the request and enforced in code (answer-only, no notify).
+5. Data questions (v0.6, 2026-12-15, Pedro's RAM deals): a read of a CSV/TSV/JSON/JSONL file
+   comes back with a summary computed by code (extremes with their rows and links, counts per
+   group, empty cells) and the datatable.py command for other questions; "our data/localmente"
+   names the local file in the task card and blocks web tools; R$ amounts and links in the final
+   reply that no tool result or user message contains are flagged as unverified. Leaked tool
+   calls are also caught in Python quotes and after text, made-up "OUT-OF-BAND USER MESSAGE"
+   blocks are removed, tool_call's Python-quoted 'calls' are repaired, and clarify is refused
+   on chat platforms (its buttons expire after a minute: ask in the reply instead).
 
 The capability manifest and price contract live in the system prompt section
 "pantano_harness" so they reach every new session, not just this one.
@@ -19,14 +27,18 @@ The capability manifest and price contract live in the system prompt section
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import importlib.util
 import json
 import logging
 import os
 import shlex
 import re
 import sqlite3
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -80,7 +92,9 @@ Tool reality:
 Reuse first:
 - ram-price-tracker: /Users/home/.hermes/ram-price-tracker (venv .venv; entry
   point `python -m ram_price_tracker list|fetch-grounded|alert`; AmazonSource
-  in ram_price_tracker/sources/amazon.py; data/records.jsonl, data/history.db).
+  in ram_price_tracker/sources/amazon.py). Current prices: data/sheet.csv (one
+  row per product, price_brl, url, 24h/7d/30d change): read it for any RAM
+  price question. data/records.jsonl and data/history.db are history (repeats).
 - weak-model-review: /Users/home/.hermes/plans/weak-model-review
   (case_*.md, loops.csv, eval/).
 
@@ -122,6 +136,8 @@ def _connect(state_dir: Path) -> sqlite3.Connection:
         "CREATE TABLE IF NOT EXISTS intent (session_id TEXT PRIMARY KEY, paths TEXT NOT NULL, "
         "no_notify INTEGER NOT NULL, answer_only TEXT NOT NULL, ts REAL NOT NULL)"
     )
+    con.execute("CREATE TABLE IF NOT EXISTS intent_extra (session_id TEXT PRIMARY KEY, "
+                "data TEXT NOT NULL, ts REAL NOT NULL)")
     return con
 
 
@@ -143,6 +159,97 @@ ASK_TUTOR = Path.home() / "dev/hermes/skills/tutor-channel/scripts/ask_tutor.py"
 TUTOR_INBOX = Path.home() / "dev/hermes/inbox"
 _INTENT_TTL = 6 * 3600
 
+# --- Data questions (v0.6) ------------------------------------------------------------------
+# Pedro 2026-12-14/15 (Discord): asked for the best 16GB deal "localmente nos nossos dados";
+# the 8B searched the web, made up an R$ price and store URLs; the next day it read the history
+# log and named a deal that was not the cheapest, without the link.
+_HERE = Path(__file__).resolve().parent
+DATATABLE = _HERE / "datatable.py"
+DATASETS_FILE = _HERE / "datasets.json"
+_DEFAULT_DATASETS = [{
+    "path": str(Path.home() / ".hermes/ram-price-tracker/data/sheet.csv"),
+    "about": "RAM prices, one row per product: latest price_brl (R$), url, 24h/7d/30d change",
+    "keywords": ["ram", "memória", "memoria", "ddr4", "ddr5"]}]
+_LOCAL_DATA = re.compile(
+    r"\blocalmente\b|\bdados\s+locais\b|\bnoss[oa]s?\s+(?:dados|planilha|base)\b|\bna\s+planilha\b"
+    r"|\bour\s+(?:own\s+)?(?:data|sheet|spreadsheet)\b|\blocal\s+data\b|\blocally\b|\bdados\s+de\s+scrap", re.I)
+_DATA_QUESTION = re.compile(
+    r"pre[cç]o|price|deal|barat|caro|custa|\bcost|oferta|R\$|quant[oa]s|how many|m[eé]dia|average"
+    r"|queda|drop|subiu|planilha|dados|\bdata\b", re.I)
+_WEB_TOOLS = ("web_search", "web_extract", "browser_exec")
+_DATA_SUFFIXES = {".csv", ".tsv", ".json", ".jsonl"}
+_CHAT_PLATFORMS = {"discord", "telegram", "slack", "whatsapp", "signal", "matrix", "mattermost"}
+_datatable_module: Any = None
+
+
+def _datatable() -> Any:
+    """datatable.py next to this file, loaded once; None if it is missing or broken."""
+    global _datatable_module
+    if _datatable_module is None and DATATABLE.is_file():
+        try:
+            spec = importlib.util.spec_from_file_location("pantano_datatable", DATATABLE)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            _datatable_module = module
+        except Exception:
+            _log.warning("pantano-harness: datatable.py failed to load", exc_info=True)
+            return None
+    return _datatable_module
+
+
+def _datasets() -> list:
+    try:
+        data = json.loads(DATASETS_FILE.read_text())
+        return [d for d in data if isinstance(d, dict) and d.get("path")]
+    except (OSError, ValueError):
+        return _DEFAULT_DATASETS
+
+
+def _matching_datasets(text: str) -> list:
+    """Registered local datasets this message is about: a keyword hit plus either the user's
+    'our data / localmente' or a data-question word (price, how many, average, ...)."""
+    if not text or not (_LOCAL_DATA.search(text) or _DATA_QUESTION.search(text)):
+        return []
+    hits = []
+    for d in _datasets():
+        if any(re.search(rf"(?<!\w){re.escape(k)}(?!\w)", text, re.I) for k in d.get("keywords", [])):
+            if Path(d["path"]).expanduser().is_file():
+                hits.append(d)
+    return hits
+
+
+# --- Evidence: what tool results and the user said this conversation, for the final check -----
+_EVIDENCE: "OrderedDict[str, dict]" = OrderedDict()
+_EVIDENCE_LOCK = threading.Lock()
+_EVIDENCE_CHARS = 400_000
+_PLATFORMS: dict = {}
+
+
+def _evidence(session_id: str | None) -> dict | None:
+    if not session_id:
+        return None
+    with _EVIDENCE_LOCK:
+        entry = _EVIDENCE.get(session_id)
+        if entry is None:
+            entry = _EVIDENCE[session_id] = {"text": [], "chars": 0, "cards": set()}
+            while len(_EVIDENCE) > 200:
+                _EVIDENCE.popitem(last=False)
+        else:
+            _EVIDENCE.move_to_end(session_id)
+        return entry
+
+
+def _add_evidence(session_id: str | None, text: Any) -> None:
+    entry = _evidence(session_id)
+    if entry is None or not text:
+        return
+    text = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False, default=str)
+    with _EVIDENCE_LOCK:
+        entry["text"].append(text)
+        entry["chars"] += len(text)
+        while entry["chars"] > _EVIDENCE_CHARS and len(entry["text"]) > 1:
+            entry["chars"] -= len(entry["text"].pop(0))
+
 
 def _message_text(message: Any) -> str:
     if isinstance(message, str):
@@ -159,8 +266,18 @@ def _user_intent(text: str) -> dict[str, Any]:
         if path and path not in paths:
             paths.append(path)
     answer = _ANSWER_ONLY.search(text or "")
+    local = _LOCAL_DATA.search(text or "")
+    datasets = [{"path": d["path"], "about": d.get("about", "")} for d in _matching_datasets(text or "")]
+    # A question about a data file the user names is answered from that file (R0 2026-12-15: after
+    # reading the named CSV/JSON, the 8B still ran web_search or web_extract in 3 of 4 held-out runs).
+    named = [p for p in paths if Path(p).suffix.lower() in _DATA_SUFFIXES and Path(p).expanduser().is_file()]
+    for path in named:
+        if all(d["path"] != path for d in datasets):
+            datasets.append({"path": path, "about": "the file the user named"})
     return {"paths": paths[:8], "no_notify": bool(_NO_NOTIFY.search(text or "")),
-            "answer_only": answer.group(0) if answer else ""}
+            "answer_only": answer.group(0) if answer else "",
+            "local_data": local.group(0) if local else (named[0] if named else ""),
+            "datasets": datasets}
 
 
 def _ask_tutor_command(path: str, no_notify: bool = True) -> str:
@@ -191,6 +308,16 @@ def _task_card(intent: Mapping[str, Any]) -> str:
     if intent.get("answer_only"):
         lines.append(f"- The user asked for an answer only (\"{intent['answer_only']}\"): reply in "
                      "text. Do not create, edit or fix any file.")
+    # A path, not a command: commands in the card get echoed (phase F); paths get used (v0.4).
+    for d in intent.get("datasets", []):
+        lines.append(f"- Local data for this question: {d['path']} ({d['about']}). Call read_file on "
+                     "it; the result includes exact numbers computed from every row. Not the web.")
+    if intent.get("local_data") and not intent.get("datasets"):
+        lines.append(f"- The user asked about local data (\"{intent['local_data']}\"): answer from "
+                     "local files, not from the web.")
+    if intent.get("datasets") or intent.get("local_data"):
+        lines.append("- Report prices and links exactly as the data has them (R$ price and its url). "
+                     "Never convert currency or make up a value the data does not have: say it is missing.")
     if not lines:
         return ""
     return "[pantano-harness task card: rules from the user's own message]\n" + "\n".join(lines)
@@ -203,6 +330,9 @@ def _save_intent(session_id: str, intent: Mapping[str, Any]) -> None:
                     "VALUES (?, ?, ?, ?, ?)",
                     (session_id, json.dumps(intent.get("paths", [])), int(bool(intent.get("no_notify"))),
                      str(intent.get("answer_only") or ""), time.time()))
+        con.execute("INSERT OR REPLACE INTO intent_extra (session_id, data, ts) VALUES (?, ?, ?)",
+                    (session_id, json.dumps({"local_data": intent.get("local_data", ""),
+                                             "datasets": intent.get("datasets", [])}), time.time()))
         con.commit()
     finally:
         con.close()
@@ -216,28 +346,46 @@ def _load_intent(session_id: str | None) -> dict[str, Any]:
         try:
             row = con.execute("SELECT paths, no_notify, answer_only, ts FROM intent WHERE session_id=?",
                               (session_id,)).fetchone()
+            extra = con.execute("SELECT data FROM intent_extra WHERE session_id=?", (session_id,)).fetchone()
         finally:
             con.close()
     except Exception:
         return {}
     if not row or time.time() - float(row[3] or 0) > _INTENT_TTL:
         return {}
-    return {"paths": json.loads(row[0] or "[]"), "no_notify": bool(row[1]), "answer_only": row[2] or ""}
+    intent = {"paths": json.loads(row[0] or "[]"), "no_notify": bool(row[1]), "answer_only": row[2] or ""}
+    try:
+        intent.update(json.loads(extra[0]) if extra else {})
+    except ValueError:
+        pass
+    return intent
 
 
 def _on_pre_llm_call(session_id: str | None = None, user_message: Any = None, **kwargs: Any) -> Any:
     """Once per user turn: repeat the user's exact paths and prohibitions next to the request,
     and remember them for this session so pre_tool_call can enforce them."""
-    intent = _user_intent(_message_text(user_message))
+    text = _message_text(user_message)
+    intent = _user_intent(text)
     if session_id:
+        if kwargs.get("platform"):
+            _PLATFORMS[session_id] = str(kwargs["platform"]).lower()
+            while len(_PLATFORMS) > 500:
+                _PLATFORMS.pop(next(iter(_PLATFORMS)))
+        _add_evidence(session_id, text)
+        for m in kwargs.get("conversation_history") or []:
+            # The user's words and tool results count as evidence; earlier replies do not (a
+            # made-up link must not verify itself a turn later).
+            if isinstance(m, Mapping) and m.get("role") in ("user", "tool"):
+                _add_evidence(session_id, _message_text(m.get("content")))
         try:
             _save_intent(session_id, intent)
         except Exception:
             pass
     card = _task_card(intent)
     if card:
-        _log.info("pantano-harness task card for %s: %d paths, no_notify=%s, answer_only=%s",
-                  session_id, len(intent["paths"]), intent["no_notify"], bool(intent["answer_only"]))
+        _log.info("pantano-harness task card for %s: %d paths, no_notify=%s, answer_only=%s, "
+                  "local_data=%s, datasets=%d", session_id, len(intent["paths"]), intent["no_notify"],
+                  bool(intent["answer_only"]), bool(intent["local_data"]), len(intent["datasets"]))
         return {"context": card}
     return None
 
@@ -245,6 +393,11 @@ def _on_pre_llm_call(session_id: str | None = None, user_message: Any = None, **
 def _intent_enforcement(tool_name: str, args: Mapping[str, Any], intent: Mapping[str, Any]):
     """('block', message) or ('modify', {key: value}) when the user's own words decide the call."""
     intent = intent or {}
+    if intent.get("local_data") and tool_name in _WEB_TOOLS:
+        where = (" Read " + ", ".join(d["path"] for d in intent.get("datasets", [])) + " with read_file."
+                 if intent.get("datasets") else " Look in the local files (read_file, search_files).")
+        return ("block", f"the user asked for local data (\"{intent['local_data']}\"), not the web."
+                         + where)
     if intent.get("answer_only") and tool_name in ("write_file", "patch", "skill_manage"):
         return ("block", f"the user asked for an answer only (\"{intent['answer_only']}\"). Do not "
                          "create or edit files: reply to the user in text now.")
@@ -435,6 +588,18 @@ def _arg_repairs(tool_name: str, args: Mapping[str, Any]) -> dict[str, Any]:
             fix["background"] = background
         if notify is not None and not background:
             fix["notify"] = False
+    if tool_name == "tool_call" and isinstance(args.get("calls"), str):
+        # Cron 2026-12-11 (5x) and 2026-12-15: calls="[{'name': ...}]" in Python quotes.
+        raw = args["calls"]
+        try:
+            json.loads(raw)
+        except ValueError:
+            try:
+                value = ast.literal_eval(raw)
+            except (ValueError, SyntaxError, MemoryError, RecursionError):
+                value = None
+            if isinstance(value, (list, dict)):
+                fix["calls"] = json.dumps(value, ensure_ascii=False)
     if tool_name == "search_files":
         pattern = str(fix.get("pattern", args.get("pattern")) or "")
         target = str(args.get("target") or "content")
@@ -473,6 +638,15 @@ def _on_pre_tool_call(
                         "the documented entrypoint — do not redefine helpers."
                     ),
                 }
+
+    platform = _PLATFORMS.get(session_id or "")
+    if tool_name == "clarify" and platform in _CHAT_PLATFORMS:
+        # Discord 2026-12-15 14:25: the Yes/No buttons expired after 1 minute, Pedro's click came
+        # at 14:29, and the model then made up a reply in his name.
+        return {"action": "block", "message": (
+            f"pantano-harness blocked clarify: on {platform} the user answers in chat, and clarify "
+            "buttons expire after a minute. Do not call clarify. Do what you can now, then write "
+            "your question as plain text at the end of your reply and stop.")}
 
     misuse = _tool_misuse(tool_name, args)
     if misuse:
@@ -596,12 +770,83 @@ def _on_post_tool_call(
         pass
 
 
+def _with_note(result: str, key: str, note: str) -> str:
+    """Add *note* to a tool result: as a key when the result is a JSON object, else appended."""
+    try:
+        data = json.loads(result)
+        if isinstance(data, dict):
+            data[key] = note
+            return json.dumps(data, ensure_ascii=False)
+    except ValueError:
+        pass
+    return f"{result}\n\n{note}"
+
+
+def _data_notes(tool_name: str, args: Mapping[str, Any], result: str, session_id: str | None) -> str | None:
+    """read_file of a data file: add the computed summary once per file and session.
+    search_files/read_file next to a registered dataset: name the dataset (14:02: the 8B searched
+    the history log records.jsonl and answered from an old row)."""
+    raw = str(args.get("path") or "")
+    if not raw:
+        return None
+    target = Path(raw).expanduser()
+    registered = [d for d in _datasets() if Path(d["path"]).expanduser().is_file()]
+    if tool_name == "read_file" and target.suffix.lower() in _DATA_SUFFIXES and target.is_file():
+        entry = _evidence(session_id)
+        key = str(target.resolve())
+        if entry is not None and key in entry["cards"]:
+            return None
+        table = _datatable()
+        if table is None:
+            return None
+        try:
+            note = table.card(target, command=f"python3 {DATATABLE}")
+        except Exception as exc:  # unreadable or odd file: say nothing rather than break the read
+            _log.info("pantano-harness: no table summary for %s (%s)", target, exc)
+            return None
+        for d in registered:
+            other = Path(d["path"]).expanduser()
+            if other.parent == target.parent and other.resolve() != target.resolve():
+                note += f"\nFor current values use {other} ({d.get('about', '')}): read_file it."
+        if entry is not None:
+            entry["cards"].add(key)
+        _log.info("pantano-harness: table summary for %s (%d chars)", target, len(note))
+        return _with_note(result, "table_summary", note)
+    if tool_name in ("search_files", "read_file"):
+        for d in registered:
+            other = Path(d["path"]).expanduser()
+            if other.resolve() == target.resolve():
+                continue
+            if target == other.parent or other.parent in target.parents or target.parent == other.parent:
+                return _with_note(result, "hint", f"This folder has the current table {other} "
+                                  f"({d.get('about', '')}). For questions about it, call read_file on "
+                                  "that path: the result includes exact numbers computed from every row.")
+    return None
+
+
 def _on_transform_tool_result(
     tool_name: str,
     args: Mapping[str, Any] | None = None,
     result: Any = None,
+    session_id: str | None = None,
     **kwargs: Any,
 ) -> str | None:
+    """Remember the result as evidence; add data summaries; explain read_file misses."""
+    args = dict(args or {})
+    out = None
+    if isinstance(result, str):
+        try:
+            out = _data_notes(tool_name, args, result, session_id) if "File not found" not in result else None
+        except Exception:
+            _log.warning("pantano-harness: data notes failed", exc_info=True)
+            out = None
+        if out is None and tool_name == "read_file" and "File not found" in result:
+            out = _read_miss_hint(tool_name, args, result)
+    _add_evidence(session_id, out if out is not None else result)
+    return out
+
+
+def _read_miss_hint(tool_name: str, args: Mapping[str, Any], result: str) -> str | None:
     """On read_file 'File not found', list the real names in that folder so the next call can
     use one instead of guessing another name (drills: lesson-07-memory.md, 0005-memory-...)."""
     if tool_name != "read_file" or not isinstance(result, str) or "File not found" not in result:
@@ -645,17 +890,59 @@ def _on_transform_tool_result(
     return f"{result}\n{hint}"
 
 
-_CALL_START = re.compile(r'\[?\s*\{\s*"name"\s*:\s*"([A-Za-z_][\w.]*)"\s*,\s*"(?:parameters|arguments)"\s*:')
+# A tool call written as text: JSON or Python quotes ({'name': 'x', 'arguments': {...}}).
+_CALL_START = re.compile(r"""\[?\s*\{\s*["']name["']\s*:\s*["']([A-Za-z_][\w.]*)["']\s*,\s*["'](?:parameters|arguments)["']\s*:""")
+# Discord 14:27 and cron 2026-12-14: the 8B wrote a message "from the user" in Hermes's own
+# out-of-band format, inside its reply. Real out-of-band messages never come from the model.
+_FAKE_OOB = re.compile(r"\[OUT-OF-BAND USER MESSAGE[^\]\n]*\](.*?)(?:\[/OUT-OF-BAND USER MESSAGE\]|\n\s*\n|\Z)", re.S)
+
+
+def _balanced_end(text: str, i: int) -> int:
+    """Index after the bracket that closes the one at text[i]; -1 if it never closes."""
+    depth, quote, escaped = 0, "", False
+    for j in range(i, len(text)):
+        ch = text[j]
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return -1
+
+
+def _decode_at(text: str, i: int):
+    """(object, end) for a JSON or Python-literal value starting at text[i]; ValueError if none."""
+    try:
+        return json.JSONDecoder().raw_decode(text, i)
+    except ValueError:
+        pass
+    end = _balanced_end(text, i)
+    if end < 0:
+        raise ValueError("unclosed")
+    try:
+        return ast.literal_eval(text[i:end]), end
+    except (ValueError, SyntaxError, MemoryError, RecursionError) as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _leaked_calls(text: str) -> list:
-    """Tool names when *text* is nothing but tool-call JSON objects (one, a list, or several in a
-    row); [] otherwise."""
-    decoder, i, names = json.JSONDecoder(), 0, []
+    """Tool names when *text* is nothing but tool-call objects (one, a list, or several in a row,
+    JSON or Python quotes); [] otherwise."""
+    i, names = 0, []
     text = text.strip()
     while i < len(text):
         try:
-            obj, end = decoder.raw_decode(text, i)
+            obj, end = _decode_at(text, i)
         except ValueError:
             # Truncated or malformed call (Pedro's TUI 2026-12-15 08:59: a clarify call cut off
             # after 48 tokens, Python quotes inside): still a call if the reply STARTS like one.
@@ -672,15 +959,90 @@ def _leaked_calls(text: str) -> list:
     return names
 
 
-def _on_transform_llm_output(response_text: str = "", **kwargs: Any) -> str | None:
-    """A final reply that is only tool-call JSON means nothing ran (llama3.1:8b over Ollama /v1,
-    4 of 75 drill answers). Say so plainly instead of showing the JSON as if it were an answer."""
-    names = _leaked_calls(response_text or "")
-    if not names:
-        return None
-    _log.info("pantano-harness: reply was tool-call text (%s), marked as not done", ", ".join(names))
-    return (f"Not done: I wrote out a tool call ({', '.join(dict.fromkeys(names))}) as text instead of "
-            "running it, so nothing was executed. Please ask me again.")
+def _split_leak(text: str):
+    """(prose, names): the reply's text before a trailing run of tool calls, and their names.
+    names is [] when the reply does not end in tool-call text."""
+    for m in _CALL_START.finditer(text):
+        names = _leaked_calls(text[m.start():])
+        if names:
+            return text[:m.start()].rstrip(), names
+    return text, []
+
+
+_MONEY = re.compile(r"R\$\s*(\d[\d.,]*\d|\d)")
+_URL = re.compile(r"https?://[^\s<>()\[\]{}\"'`|]+")
+_NUMBER = re.compile(r"-?\d+(?:[.,]\d+)*")
+
+
+def _number_readings(token: str) -> set:
+    """Every float *token* could mean: 1.717,50 (pt-BR), 1,717.50 (en), 807.49, 284,33."""
+    token = token.strip(".,")
+    out = set()
+    # CSV rows glue fields with single commas ("16,1045.0"): each part is a reading too.
+    for cand in (token, token.replace(",", ""), token.replace(".", "").replace(",", "."),
+                 token.replace(",", "."), *token.split(",")):
+        try:
+            out.add(round(float(cand), 2))
+        except ValueError:
+            pass
+    return out
+
+
+def _unverified(reply: str, evidence: str) -> list:
+    """R$ amounts and links in *reply* that appear nowhere in *evidence*."""
+    known = set()
+    for tok in _NUMBER.findall(evidence):
+        known |= _number_readings(tok)
+    missing = []
+    for m in _MONEY.finditer(reply):
+        tok = m.group(1).strip(".,")
+        readings = _number_readings(tok)
+        whole = not re.search(r"[.,]\d{1,2}$", tok)
+        if readings & known or (whole and any(int(k) in readings for k in known if k >= 0)):
+            continue
+        missing.append(m.group(0).strip(".,"))
+    for m in _URL.finditer(reply):
+        url = m.group(0).rstrip(".,;:!?*_)>]")
+        if url not in evidence and url.rstrip("/") not in evidence:
+            missing.append(url)
+    return list(dict.fromkeys(missing))
+
+
+def _on_transform_llm_output(response_text: str = "", session_id: str | None = None,
+                             **kwargs: Any) -> str | None:
+    """Final reply checks, in order: a made-up user message is removed; a reply that is only
+    tool-call text says plainly that nothing ran (llama3.1:8b, 4 of 75 drill answers, and 3 of
+    Pedro's 4 replies on 2026-12-15); R$ amounts and links no tool result contains are flagged."""
+    text = response_text or ""
+    changed = False
+    fake_user = False
+    if _FAKE_OOB.search(text):
+        text = _FAKE_OOB.sub("", text).strip()
+        fake_user = changed = True
+        _log.info("pantano-harness: removed a made-up out-of-band user message from the reply")
+    prose, names = _split_leak(text)
+    if names:
+        _log.info("pantano-harness: reply was tool-call text (%s), marked as not done", ", ".join(names))
+        listed = ", ".join(dict.fromkeys(names))
+        made_up = " I also wrote a message as if it came from you; it did not, so I removed it." if fake_user else ""
+        if not prose:
+            return (f"Not done: I wrote out a tool call ({listed}) as text instead of running it, so "
+                    f"nothing was executed.{made_up} Please ask me again.")
+        return (f"{prose}\n\n(Not done: I wrote a tool call ({listed}) as text instead of running it; "
+                f"it did not run.{made_up})")
+    if fake_user:
+        text += "\n\n(I wrote a message as if it came from you; it did not, so I removed it.)"
+    entry = _evidence(session_id)
+    if entry is not None:
+        with _EVIDENCE_LOCK:
+            evidence = "\n".join(entry["text"])
+        missing = _unverified(text, evidence)
+        if missing:
+            _log.info("pantano-harness: %d unverified value(s) in the reply", len(missing))
+            text += ("\n\n⚠ Not found in any tool result or message of this conversation, so not "
+                     "verified: " + ", ".join(missing[:6]))
+            changed = True
+    return text if changed else None
 
 
 def register(ctx: Any) -> None:

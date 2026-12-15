@@ -1,5 +1,5 @@
 name: pantano-harness
-version: 0.5.1
+version: 0.6.0
 description: Retry policy, tool-invention guard, weak-model argument repair and capability manifest for the pantano beat agent.
 provides_hooks:
   - pre_tool_call

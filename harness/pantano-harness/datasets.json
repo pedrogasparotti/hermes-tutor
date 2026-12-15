@@ -1,0 +1,5 @@
+[
+ {"path": "/Users/home/.hermes/ram-price-tracker/data/sheet.csv",
+  "about": "RAM prices, one row per product: latest price_brl (R$), url, 24h/7d/30d change",
+  "keywords": ["ram", "memória", "memoria", "ddr4", "ddr5"]}
+]

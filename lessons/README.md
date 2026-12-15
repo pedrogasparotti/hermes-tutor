@@ -9,3 +9,4 @@
 7. 0007-know-your-size.md: how to work as a small 8B model (short plans, one step at a time); not about memory
 8. 0008-the-users-no-wins.md: the user's "no" beats any skill step
 9. 0009-how-you-are-tested.md: how the tutor grades you (drills, real tool calls), what the harness does for you, your top failures
+10. 0010-reading-data.md: questions about data (CSV, JSON, prices): read the local file, use the computed summary, R$ with its link, never make up a value

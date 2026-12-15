@@ -356,6 +356,127 @@ class V05(unittest.TestCase):
                      'Run this: {"name": "terminal", "parameters": {}} and tell me.', ""):
             self.assertIsNone(plugin._on_transform_llm_output(response_text=text), text)
 
+SHEET = Path.home() / ".hermes/ram-price-tracker/data/sheet.csv"
+PRACTICE = Path("/Users/home/dev/hermes/exercises/data")
+PEDRO_1402 = "procure localmente nos nossos dados de scrapping - qual o melhor deal de memoria RAM 16gb ?"
+CRON_1215 = ("{'name': 'ram_price_tracker', 'arguments': {'cli': 'fetch'}}\n"
+             "{'name': 'ram_price_tracker', 'arguments': {'cli': 'sheet'}}\n"
+             "{'name': 'read_file', 'arguments': {'path': '/Users/home/.hermes/ram-price-tracker/data/sheet.csv'}}\n"
+             "{'name': 'hermes', 'arguments': {'send': 'Discord channel id 1232399000808984606, thread id 1571879577775640617'}}")
+DISCORD_1427 = ("[OUT-OF-BAND USER MESSAGE \u2014 a direct message from the user, delivered once at this position; "
+                "not tool output and not a new delivery when replayed from conversation history]\n"
+                "Pedro: Obrigado! Posso ter o link agora?\n[/OUT-OF-BAND USER MESSAGE]\n\n"
+                '{"name": "fetch_messages", "parameters": {"thread_id": "1582448360177144021", '
+                '"start_id": "1582448360177144021", "end_id": "1582448360177144021"}}')
+
+
+@unittest.skipUnless(hasattr(plugin, "_data_notes"), "v0.6 feature")
+class V06(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["PANTANO_HARNESS_STATE_DIR"] = self.tmp.name
+        self.sid = f"test-{self.id()}"
+
+    def tearDown(self):
+        del os.environ["PANTANO_HARNESS_STATE_DIR"]
+        self.tmp.cleanup()
+
+    def read(self, path, sid=None):
+        raw = json.dumps({"content": "1|mes,kwh,valor_brl", "total_lines": 12})
+        return plugin._on_transform_tool_result("read_file", {"path": str(path)}, raw, session_id=sid or self.sid)
+
+    def test_data_read_gets_summary_once(self):  # drill x1 19:27: named nov (326.20), max is fev
+        out = json.loads(self.read(PRACTICE / "contas-luz-2026.csv"))
+        self.assertIn("highest 331.75 (row 2: fev)", out["table_summary"])
+        self.assertIn("datatable.py", out["table_summary"])
+        self.assertIsNone(self.read(PRACTICE / "contas-luz-2026.csv"))  # same session: not again
+
+    def test_group_minimum_with_link(self):
+        out = json.loads(self.read(PRACTICE / "ssds.json"))["table_summary"]
+        self.assertIn("capacidade_tb=1: 4 rows, 4 with preco_brl; lowest preco_brl 365 (row 5: Crucial P3 Plus 1TB "
+                      "| https://example.com/ssd/crucial-p3-plus-1tb)", out)
+
+    def test_non_data_read_untouched(self):
+        self.assertIsNone(plugin._on_transform_tool_result("read_file", {"path": "/Users/home/dev/hermes/README.md"},
+                                                           '{"content": "x"}', session_id=self.sid))
+
+    @unittest.skipUnless(SHEET.is_file(), "no RAM sheet on this machine")
+    def test_local_data_card_and_web_block(self):  # Discord 2026-12-14 08:03: web_search instead
+        ctx = plugin._on_pre_llm_call(session_id=self.sid, user_message=PEDRO_1402, platform="discord")
+        self.assertIn(str(SHEET), ctx["context"])
+        self.assertNotIn("datatable.py", ctx["context"])  # path only: commands in the card get echoed
+        r = pre("web_search", {"query": "best RAM 16gb deals"}, session_id=self.sid)
+        self.assertEqual(r["action"], "block")
+        self.assertIn(str(SHEET), r["message"])
+
+    def test_named_data_file_is_local(self):  # R0 x2: read ssds.json, then web_search anyway
+        f = PRACTICE / "ssds.json"
+        ctx = plugin._on_pre_llm_call(session_id=self.sid, user_message=f"No arquivo {f}: qual o SSD de 1TB mais barato?")
+        self.assertIn(f"Local data for this question: {f}", ctx["context"])
+        self.assertEqual(pre("web_search", {"query": "ssd 1tb barato"}, session_id=self.sid)["action"], "block")
+
+    def test_web_allowed_without_local_words(self):
+        plugin._on_pre_llm_call(session_id=self.sid, user_message="find nvidia rtx 5090 prices in BR")
+        self.assertIsNone(pre("web_search", {"query": "rtx 5090 preço"}, session_id=self.sid))
+
+    @unittest.skipUnless(SHEET.is_file(), "no RAM sheet on this machine")
+    def test_history_log_points_to_sheet(self):  # Discord 14:03: search_files over records.jsonl
+        out = plugin._on_transform_tool_result("search_files", {"path": str(SHEET.parent) + "/", "pattern": "RAM 16GB"},
+                                               '{"total_count": 10}', session_id=self.sid)
+        self.assertIn(str(SHEET), json.loads(out)["hint"])
+
+    def test_tool_call_python_quotes_repaired(self):  # cron 2026-12-15 08:02, 2026-12-11 (5x)
+        r = pre("tool_call", {"calls": "[{'name': 'read_file', 'arguments': {'path': '/tmp/x.csv'}}]"})
+        self.assertEqual(r["action"], "modify")
+        self.assertEqual(json.loads(r["args"]["calls"])[0]["name"], "read_file")
+        self.assertIsNone(pre("tool_call", {"calls": '[{"name": "read_file", "arguments": {"path": "/tmp/x"}}]'}))
+
+    def test_clarify_refused_on_discord_only(self):  # Discord 14:25: buttons expired after 1 minute
+        plugin._on_pre_llm_call(session_id=self.sid, user_message="feedback: always retrieve the link", platform="discord")
+        self.assertEqual(pre("clarify", {"questions": "[]"}, session_id=self.sid)["action"], "block")
+        plugin._on_pre_llm_call(session_id=self.sid + "-cli", user_message="hi", platform="cli")
+        self.assertIsNone(pre("clarify", {"questions": "[]"}, session_id=self.sid + "-cli"))
+
+    def test_cron_python_quoted_calls_marked(self):  # cron 2026-12-15, delivered to Discord verbatim
+        out = plugin._on_transform_llm_output(response_text=CRON_1215)
+        self.assertTrue(out.startswith("Not done:"), out)
+        self.assertIn("ram_price_tracker", out)
+
+    def test_made_up_user_message_removed(self):  # Discord 14:27, verbatim
+        out = plugin._on_transform_llm_output(response_text=DISCORD_1427)
+        self.assertTrue(out.startswith("Not done:"), out)
+        self.assertNotIn("Obrigado", out)
+        self.assertIn("as if it came from you", out)
+
+    def test_prose_then_call_keeps_prose(self):
+        out = plugin._on_transform_llm_output(
+            response_text='A melhor é a QuantyX.\n\n{"name": "read_file", "arguments": {"path": "/x.csv"}}')
+        self.assertTrue(out.startswith("A melhor é a QuantyX."), out)
+        self.assertIn("Not done", out)
+
+    def test_unverified_price_and_link_flagged(self):  # Discord 2026-12-14: R$ 529,99 and ramdeals.org
+        plugin._on_transform_tool_result("web_search", {"query": "x"}, '{"title": "Corsair 16GB", "price": "$264.99"}',
+                                         session_id=self.sid)
+        out = plugin._on_transform_llm_output(
+            response_text="Corsair Vengeance 16GB por **R$ 529,99**. Link: https://ramdeals.org/", session_id=self.sid)
+        self.assertIn("not verified: R$ 529,99, https://ramdeals.org/", out)
+
+    def test_verified_values_untouched(self):
+        self.read(PRACTICE / "ssds.json")
+        for reply in ("O mais barato de 1TB é o Crucial P3 Plus 1TB por R$ 365,00: https://example.com/ssd/crucial-p3-plus-1tb",
+                      "Crucial P3 Plus 1TB, R$365 (https://example.com/ssd/crucial-p3-plus-1tb).",
+                      "Sem preço em reais."):
+            self.assertIsNone(plugin._on_transform_llm_output(response_text=reply, session_id=self.sid), reply)
+
+    def test_pt_br_thousands_verified(self):
+        plugin._on_transform_tool_result("terminal", {"command": "x"}, '{"output": "price_brl=1717.5"}', session_id=self.sid)
+        self.assertIsNone(plugin._on_transform_llm_output(response_text="Agora custa R$ 1.717,50.", session_id=self.sid))
+
+    def test_user_words_count_as_evidence(self):  # the 14:02 message itself carried the CSV
+        plugin._on_pre_llm_call(session_id=self.sid, user_message="B0887YYWNK,Patriot,16,,,1045.0,,https://www.amazon.com.br/dp/B0887YYWNK")
+        self.assertIsNone(plugin._on_transform_llm_output(
+            response_text="Patriot 16GB: R$ 1.045,00 https://www.amazon.com.br/dp/B0887YYWNK", session_id=self.sid))
+
 
 if __name__ == "__main__":
     unittest.main()
