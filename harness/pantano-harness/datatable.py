@@ -178,7 +178,8 @@ def card(path: Path, command: str = "") -> str:
                    f"{show(round(statistics.mean(nums), 2))} (for some rows only, run the command below "
                    f"with --avg {col} --rows A-B)")
     main = next((c for c in value_cols if _VALUE_HINT.search(c)), value_cols[0] if value_cols else None)
-    for col in value_cols[:4]:
+    priced = [c for c in value_cols[:4] if _VALUE_HINT.search(c)]
+    for col in priced or value_cols[:4]:
         # R1 r5: asked the R$ price of a product that has none, the 8B took another row's price.
         missing = [(i, r) for i, r in enumerate(rows, 1) if number(r.get(col)) is None]
         if 0 < len(missing) <= 8:
