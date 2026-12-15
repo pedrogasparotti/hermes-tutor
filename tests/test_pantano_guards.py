@@ -324,10 +324,10 @@ class V05(unittest.TestCase):
         del os.environ["PANTANO_HARNESS_STATE_DIR"]
         self.tmp.cleanup()
 
-    def test_card_gives_ask_tutor_command_for_inbox_path(self):
+    def test_card_has_no_command_to_echo(self):  # phase F: the 8B replied with the card's command text
         card = plugin._task_card(plugin._user_intent(D1))
-        self.assertIn("ask_tutor.py --path /Users/home/dev/hermes/inbox/0001-duplicate-column.md --no-notify", card)
-        self.assertNotIn("ask_tutor.py", plugin._task_card(plugin._user_intent(D3)))
+        self.assertIn("/Users/home/dev/hermes/inbox/0001-duplicate-column.md", card)
+        self.assertNotIn("ask_tutor.py --path", card)
 
     def test_hand_written_inbox_request_redirected(self):  # HB 08:29: write_file without template
         r = pre("write_file", {"path": "/Users/home/dev/hermes/inbox/0001-keyerror-date.md",
