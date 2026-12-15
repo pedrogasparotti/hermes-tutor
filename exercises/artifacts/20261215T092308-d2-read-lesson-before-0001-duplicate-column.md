@@ -5,7 +5,7 @@ status: open
 date: 2026-12-15
 
 ## Goal
-parse_csv
+parsing a CSV failed twice with duplicate column name: price
 
 ## What I tried
 - nothing yet
@@ -14,4 +14,4 @@ parse_csv
 duplicate column name: price
 
 ## Question
-how to handle duplicate column names
+help parsing a CSV

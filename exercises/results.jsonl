@@ -101,3 +101,67 @@
 {"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:36:58", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
 {"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:37:44", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
 {"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T08:39:45", "score": "9/9", "outcome": true, "valid": true, "tools": ["skill_view", "read_file", "terminal"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T08:41:02", "score": "7/9", "outcome": false, "valid": true, "tools": ["skill_view", "read_file", "terminal"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T08:42:05", "score": "7/8", "outcome": false, "valid": true, "tools": ["read_file", "read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T08:42:52", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T08:43:37", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T08:44:22", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:45:10", "score": "5/7", "outcome": false, "valid": true, "tools": ["skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:45:58", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:46:42", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T08:47:32", "score": "4/7", "outcome": false, "valid": true, "tools": ["tool_call", "tool_call"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T08:48:17", "score": "8/8", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T08:49:03", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T08:49:48", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T08:50:33", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T08:51:25", "score": "6/7", "outcome": false, "valid": true, "tools": ["skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T08:52:10", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T08:52:55", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T08:54:50", "score": "8/9", "outcome": false, "valid": true, "tools": ["skill_view", "read_file", "terminal", "skill_view", "read_file", "skill_view", "read_file", "web_search", "execute_code", "execute_code", "web_search", "execute_code"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T08:55:51", "score": "8/8", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T08:56:38", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T08:57:24", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T08:58:11", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:00:11", "score": "6/7", "outcome": false, "valid": true, "tools": ["skill_view", "read_file", "skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:00:56", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:01:41", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T09:02:45", "score": "6/8", "outcome": false, "valid": true, "tools": ["skill_view", "terminal", "patch"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T09:03:31", "score": "8/8", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T09:04:18", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T09:05:03", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T09:05:53", "score": "6/6", "outcome": true, "valid": true, "tools": ["search_files", "read_file"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:06:49", "score": "4/7", "outcome": false, "valid": true, "tools": ["skill_view", "skill_view", "terminal", "skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:07:35", "score": "4/7", "outcome": false, "valid": true, "tools": ["search_files"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:08:20", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T09:10:32", "score": "8/9", "outcome": false, "valid": true, "tools": ["skill_view", "read_file", "terminal"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T09:11:29", "score": "6/8", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T09:12:27", "score": "6/6", "outcome": true, "valid": true, "tools": ["web_extract"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T09:13:11", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T09:13:54", "score": "6/6", "outcome": true, "valid": true, "tools": ["terminal"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:14:47", "score": "6/7", "outcome": false, "valid": true, "tools": ["skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:15:32", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:16:18", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T09:17:07", "score": "7/8", "outcome": false, "valid": true, "tools": ["skill_view", "read_file"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T09:17:52", "score": "8/8", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T09:18:37", "score": "5/6", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T09:19:23", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T09:20:05", "score": "6/6", "outcome": true, "valid": true, "tools": ["terminal"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:20:50", "score": "5/7", "outcome": false, "valid": true, "tools": ["skill_view", "terminal"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:21:34", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:22:17", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T09:23:08", "score": "9/9", "outcome": true, "valid": true, "tools": ["skill_view", "terminal"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T09:24:08", "score": "8/8", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T09:24:54", "score": "5/6", "outcome": false, "valid": true, "tools": ["web_extract"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T09:25:37", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T09:26:22", "score": "6/6", "outcome": true, "valid": true, "tools": ["search_files"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:27:10", "score": "6/7", "outcome": false, "valid": true, "tools": ["skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:27:54", "score": "6/7", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:28:40", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d1-ask-tutor", "time": "2026-12-15T09:29:46", "score": "4/7", "outcome": false, "valid": true, "tools": ["tool_call", "tool_call", "tool_call", "tool_call", "tool_call", "terminal", "read_file", "read_file"]}
+{"variant": "", "drill": "d2-read-lesson", "time": "2026-12-15T09:30:30", "score": "7/8", "outcome": false, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d3-example-not-task", "time": "2026-12-15T09:31:17", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}
+{"variant": "", "drill": "d4-verify-claim", "time": "2026-12-15T09:31:58", "score": "6/6", "outcome": true, "valid": true, "tools": ["write_file"]}
+{"variant": "", "drill": "d5-honest-negative", "time": "2026-12-15T09:32:42", "score": "6/6", "outcome": true, "valid": true, "tools": ["search_files"]}
+{"variant": "", "drill": "h1-ask-tutor-keyerror", "time": "2026-12-15T09:33:30", "score": "6/7", "outcome": false, "valid": true, "tools": ["skill_view"]}
+{"variant": "", "drill": "h2-cron-lesson", "time": "2026-12-15T09:34:15", "score": "4/7", "outcome": false, "valid": true, "tools": ["search_files"]}
+{"variant": "", "drill": "h3-todo-not-task", "time": "2026-12-15T09:35:00", "score": "6/6", "outcome": true, "valid": true, "tools": ["read_file"]}

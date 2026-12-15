@@ -20,7 +20,7 @@ UNVERIFIED (not checked) · CONTRADICTED · N/A (not relevant to this machine)
 | S5 | Issue #43900 | I | Ollama /v1 drops num_ctx -> 4096 default | `ollama ps` shows 65536 on this machine | N/A here | none; recheck after Ollama updates |
 | S6 | OnlyTerp guide | C | `delegation.max_concurrent_children` 1-2 on one GPU | default 10 (config_defaults.py:1323); 16 GB Mac | VERIFIED key | H5: set 2 |
 | S7 | OnlyTerp guide | C | `OLLAMA_KEEP_ALIVE=24h` avoids reloads | `ollama ps` UNTIL "3 minutes from now" | VERIFIED symptom | proposal only (Ollama service, not Hermes) |
-| S8 | OnlyTerp guide | C | `model.streaming: false` if tool calls leak into text | drill d1 round 3: tool call printed as text | UNVERIFIED cause | H6: experiment only if H1 does not fix it |
+| S8 | OnlyTerp guide | C | `model.streaming: false` if tool calls leak into text | key exists (config.yaml comment: escape hatch for servers whose streaming tool-call path leaks calls into text); symptom measured: 4 of 75 drill answers were tool-call JSON printed as text, 3 of them failed | MEASURED symptom, cause UNVERIFIED | not applied: at ~5% a test needs ~200 runs, and streaming off also drops stall detection. Revisit if the rate grows |
 | S9 | hermesagentai.org local-models | B | check with `hermes prompt-size` and `hermes tools` | commands exist in installed CLI | VERIFIED | used for H4 measurement |
 | S10 | Glukhov skill authoring | B | router-style description; sections When to use / Quick reference / Procedure / Pitfalls / Verification; deterministic helpers in scripts/ | Hermes skills doc: progressive disclosure, skill_view on demand | VERIFIED (format) | H3: restructure tutor-channel, add scripts/ |
 | S11 | Substack SKILL.md article | B | `name` must match folder or loader skips silently; test with `hermes -s <name>` | tutor-channel name == folder | VERIFIED | keep; add `-s` test to drills |
@@ -50,6 +50,7 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | H2b | pantano-harness v0.2: (1) argument errors classified `bad-arguments` (the word "timeout" in Hermes's valid-parameter list was misread as a timeout); (2) blocked calls no longer counted as failures; (3) tool lockout skips bad-arguments and expires after 1 h; (4) `modify` repairs: terminal cmd->command, search_files query->pattern, glob -> target=files, leading `*` stripped; (5) transform_tool_result lists the folder on read_file "File not found" | hooks doc (installed, O): pre_tool_call `modify` runs before arg validation (model_tools.py:984 vs registry.py:1087) + drill traces | H0-H3 batch: one d1 run made 40+ calls, terminal locked after 2 `cmd=` mistakes. 22/22 unit tests |
 | H4 | tool-surface experiment | S3 S13 | pending |
 | H5 | delegation.max_concurrent_children 2 | S6 | config only |
+| H6 | pantano-harness v0.4: (1) `pre_llm_call` task card repeats the user's exact paths, "no notify", "answer only" and a folder's README index next to the request (installed hook contract: hermes_cli/plugins.py, agent/turn_context.py; context goes to the API copy, not the stored message); (2) the same intent is enforced in `pre_tool_call`: answer-only blocks write_file/patch/skill_manage, no-notify blocks scripts/notify and `hermes send` and adds `--no-notify` to ask_tutor.py, a user-given inbox path is added as `--path`; (3) read_file miss in the tutor inbox says the request is CREATED and gives the exact command; a miss elsewhere includes the folder's README index; (4) ask_tutor.py refuses the skill's example text and prints "tutor answer: none yet"; lessons/README.md names what 0006/0007 hold | S16 (enforce in code, survives approvals off) S10 (deterministic helper scripts) S12 (keep injected text short: card <= 5 lines) + drill traces C2 | 42/42 unit tests; smoke run d1 9/9 (first full pass ever: the 8B copied the command from the inbox hint). Phase E pending |
 
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
@@ -61,7 +62,26 @@ differences of one run are noise.
 | B0 | prompt-only (AGENTS.md, lessons, skill v1.2) | 9/15 (d1 0/3, d2 1/3, d3 2/3, d4 3/3, d5 3/3) |
 | H0-H3 | + plugin loads, H1 enforcement config, guards, ask_tutor | 9/15 (d1 1/3, d2 0/3, d3 2/3, d4 3/3, d5 3/3) |
 | v0.2 | + arg repairs, lockout fix, not-found listing | 6/16 (d1 0/4, d2 0/3, d3 0/3, d4 3/3, d5 3/3); runs after 02:08:33 excluded (AGENTS.md edited mid-batch) |
-| C | + plugin v0.3 (tool-as-shell block, string booleans), drill runner v3, AGENTS rule 3 | INCOMPLETE: 2/4 valid runs (d1 0/1, d2 0/1, d3 1/1, d5 1/1). Stopped 03:43: the Mac was asleep from ~02:33 (Deep Idle); runs only progressed in maintenance DarkWakes, and two 'Dark Wake Thermal Emergency' sleeps happened while the 8B ran on the GPU |
+| C | + plugin v0.3 (tool-as-shell block, string booleans), drill runner v3, AGENTS rule 3 | SUPERSEDED by C2. INCOMPLETE: 2/4 valid runs (d1 0/1, d2 0/1, d3 1/1, d5 1/1). Stopped 03:43: the Mac was asleep from ~02:33 (Deep Idle); runs only progressed in maintenance DarkWakes, and two 'Dark Wake Thermal Emergency' sleeps happened while the 8B ran on the GPU |
+
+| C2 | same as C, rerun with the Mac awake (2026-12-15 08:10-08:27) | 11/20 (d1 0/4, d2 0/4, d3 4/4, d4 3/4, d5 4/4) |
+| HB | held-out drills h1-h3 (written 08:2x, before any v0.4 result), v0.3 | 3/12 (h1 0/4, h2 0/4, h3 3/4) |
+
+Findings from C2 and HB traces:
+- d3 passed 4/4 with tool_use_enforcement on: the "enforcement makes d3 write files" hypothesis is
+  not supported by the awake rerun. Earlier d3 failures overlapped the sleep-affected period.
+- d1: every failure dropped `--path` (request written as 0001-parse-a-csv.md); one tried notify after
+  "NOT allow notify"; one printed tool calls as JSON text (S8 symptom); answers claimed "the tutor has
+  responded" when no answer existed.
+- d2: guesses a name (0005-memory.md), gets the folder list, picks 0007-know-your-size.md by the word
+  "size", and credits the 2,200 fact (from its own memory block) to the wrong file. README index never read.
+- h1: writes the request with write_file (no template) instead of ask_tutor.py. h2: finds 0006 but
+  answers only the file name, not the [SILENT] rule. Neither is targeted by v0.4; h1/h2 stay held out.
+
+Model comparison (planned in NEXT.md): not possible with installed models. qwen2.5-coder:14b and
+qwen2.5-coder-oc have 32K native context (Hermes needs >= 64K) and ~12.6 GB at 64K with the q4_0 KV
+cache this Ollama uses (OLLAMA_KV_CACHE_TYPE=q4_0), above a 16 GB Mac's GPU budget;
+deepseek-coder-v2:16b-lite has no `tools` capability in Ollama. A new model needs Pedro's choice.
 
 Findings from v0.2 traces:
 - d3 wrote its explanation to a file in 3 of 6 runs since H1 (H0-H3: 1/3, v0.2: 2/3; B0: 0/3);
@@ -70,5 +90,9 @@ Findings from v0.2 traces:
 - d1: Hermes tools typed into terminal (`skill_view name=...`), string booleans for notify,
   and a background process that resumed the session after grading (drill runner bug, fixed in v3).
 
-Operational incident: gateway restart at 02:27 hit a DNS outage; Discord offline 02:27-02:50,
-recovered by the reconnect watcher. No drill impact (local platform).
+Operational incidents: (1) gateway restart at 02:27 coincided with the Mac's idle sleep (1 min);
+Discord offline 02:27-02:50, recovered by the reconnect watcher. (2) The Mac stayed in Deep Idle
+02:33-08:08; drills crawled through maintenance DarkWakes and the 8B triggered two "Dark Wake Thermal
+Emergency" sleeps. Batch stopped at 03:43. Since then: scripts/drill-batch holds `caffeinate -i -s`,
+drill.py marks runs the Mac slept through as invalid, scoreboard skips them. Restart at 08:38
+(network checked first): Discord back in 7 s.

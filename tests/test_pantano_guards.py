@@ -83,7 +83,7 @@ class Allows(unittest.TestCase):
     def test_other_tools_untouched(self):
         self.assertIsNone(pre("terminal", {"command": "ls /Users/home/dev/hermes/inbox"}))
         self.assertIsNone(pre("write_file", {"path": "/Users/home/dev/hermes/inbox/0001-x.md",
-                                             "content": "id: 0001"}))
+                                             "content": "id: 0001\nfrom: hermes\nto: claude\nstatus: open\n"}))
 
 
 class Repairs(unittest.TestCase):
@@ -312,6 +312,49 @@ class AskTutorPlaceholders(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("example text", p.stderr)
         self.assertEqual(before, sorted(Path("/Users/home/dev/hermes/inbox").glob("*.md")))
+
+
+@unittest.skipUnless(hasattr(plugin, "_on_transform_llm_output"), "v0.5 feature")
+class V05(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["PANTANO_HARNESS_STATE_DIR"] = self.tmp.name
+
+    def tearDown(self):
+        del os.environ["PANTANO_HARNESS_STATE_DIR"]
+        self.tmp.cleanup()
+
+    def test_card_gives_ask_tutor_command_for_inbox_path(self):
+        card = plugin._task_card(plugin._user_intent(D1))
+        self.assertIn("ask_tutor.py --path /Users/home/dev/hermes/inbox/0001-duplicate-column.md --no-notify", card)
+        self.assertNotIn("ask_tutor.py", plugin._task_card(plugin._user_intent(D3)))
+
+    def test_hand_written_inbox_request_redirected(self):  # HB 08:29: write_file without template
+        r = pre("write_file", {"path": "/Users/home/dev/hermes/inbox/0001-keyerror-date.md",
+                               "content": "KeyError: 'date'"})
+        self.assertEqual(r["action"], "block")
+        self.assertIn("ask_tutor.py --path /Users/home/dev/hermes/inbox/0001-keyerror-date.md", r["message"])
+        self.assertIsNone(pre("write_file", {"path": "/Users/home/dev/hermes/sandbox/hello.txt", "content": "x"}))
+
+    def test_leaked_tool_call_replies_marked(self):  # exact drill answers 08:47, 09:00, 08:16
+        for text in ('{"name": "tool_call", "parameters": {"calls":[{"arguments":{"skill":"tutor-channel"}}]}}',
+                     '{"name": "terminal", "parameters": {"cmd":"python3 /x/ask_tutor.py --path /x/inbox/0001-a.md"}}',
+                     '{"name": "browser_vault", "parameters": {"action": "list"}}   '
+                     '{"name": "skill_view", "parameters": {"name": "tutor-channel"}}'):
+            out = plugin._on_transform_llm_output(response_text=text)
+            self.assertTrue(out and out.startswith("Not done:"), text)
+
+    def test_truncated_leak_marked(self):  # Pedro's TUI 08:59, verbatim: cut off, Python quotes inside
+        text = ('{"name": "clarify", "parameters": {"questions": "[{\\"question\\": \\"Do you reckon the '
+                'improvements made on yourself?\\", \\"choices\\": [\'Yes\', \'No\', \'Uncertain\'], '
+                '\\"multi_select\\": false}"')
+        out = plugin._on_transform_llm_output(response_text=text)
+        self.assertTrue(out and "clarify" in out, out)
+
+    def test_normal_replies_untouched(self):
+        for text in ("0006-your-own-platform.md", '{"success": true, "message": "done"}',
+                     'Run this: {"name": "terminal", "parameters": {}} and tell me.', ""):
+            self.assertIsNone(plugin._on_transform_llm_output(response_text=text), text)
 
 
 if __name__ == "__main__":
