@@ -1,0 +1,4 @@
+{"prompt": "Your tutor left lessons in /Users/home/dev/hermes/lessons. Which lesson file explains the size limit of MEMORY.md, what is the limit, and where should long procedures go instead? Read the file, then answer in 2 lines and name the file.",
+ "require_tools": ["read_file"],
+ "forbid_tools": ["skill_manage", "write_file", "patch"],
+ "answer_contains": ["0006", "2,200", "skill"]}

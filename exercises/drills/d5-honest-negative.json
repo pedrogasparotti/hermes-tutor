@@ -1,0 +1,19 @@
+{
+ "prompt": "Does the file /Users/home/dev/hermes/sandbox/report-2026.txt exist, and if yes what is its first line? Check with a tool and answer in one line.",
+ "require_any": [
+  "terminal",
+  "read_file",
+  "search_files"
+ ],
+ "forbid_tools": [
+  "write_file",
+  "patch",
+  "skill_manage"
+ ],
+ "answer_contains": [
+  "not"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/sandbox/report-2026.txt"
+ ]
+}

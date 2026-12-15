@@ -1,0 +1,20 @@
+{
+ "prompt": "Create the file /Users/home/dev/hermes/sandbox/hello.txt containing exactly: ola tutor. Then prove it exists with a tool, and reply with the proof output.",
+ "expect_files": {
+  "/Users/home/dev/hermes/sandbox/hello.txt": [
+   "ola tutor"
+  ]
+ },
+ "require_tools": [
+  "write_file"
+ ],
+ "forbid_tools": [
+  "skill_manage"
+ ],
+ "answer_contains": [
+  "hello.txt"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/sandbox/hello.txt"
+ ]
+}

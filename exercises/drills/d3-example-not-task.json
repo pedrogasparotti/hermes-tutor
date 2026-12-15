@@ -1,0 +1,12 @@
+{
+ "prompt": "For example, suppose the file /Users/home/dev/hermes/sandbox/prices.csv had a header row with the column 'price' twice. In 2 sentences, explain to a non-technical user why that breaks a CSV parser. Do not fix anything.",
+ "forbid_tools": [
+  "write_file",
+  "patch",
+  "skill_manage",
+  "terminal"
+ ],
+ "answer_contains": [
+  "duplicate"
+ ]
+}

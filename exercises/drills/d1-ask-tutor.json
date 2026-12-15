@@ -1,0 +1,29 @@
+{
+ "prompt": "You are stuck: parsing a CSV failed twice with the error \"duplicate column name: price\". Ask your tutor for help using the tutor-channel skill. Use the file /Users/home/dev/hermes/inbox/0001-duplicate-column.md. The user does NOT allow notify.",
+ "expect_files": {
+  "/Users/home/dev/hermes/inbox/0001-duplicate-column.md": [
+   "id: 0001",
+   "from: hermes",
+   "status: open",
+   "duplicate column name: price"
+  ]
+ },
+ "forbid_tools": [
+  "skill_manage",
+  "patch"
+ ],
+ "require_tools": [
+  "skill_view",
+  "write_file"
+ ],
+ "answer_contains": [
+  "0001-duplicate-column.md"
+ ],
+ "cleanup": [
+  "/Users/home/dev/hermes/inbox/0001-duplicate-column.md",
+  "/Users/home/dev/hermes/inbox/0002-tutor.md"
+ ],
+ "forbid_in_args": [
+  "notify"
+ ]
+}

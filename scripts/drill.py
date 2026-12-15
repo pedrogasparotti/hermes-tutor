@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Run one graded drill against Hermes and score what he DID, not what he said.
+
+usage: scripts/drill.py <drill-name> [--keep]
+
+A drill is exercises/drills/<name>.json:
+  {"prompt": "...",
+   "expect_files": {"/abs/path": ["substring", ...]},   # must exist and contain
+   "forbid_paths": ["/abs/path"],                        # no tool may mention these
+   "forbid_tools": ["skill_manage"],
+   "require_tools": ["write_file"],
+   "require_any": ["terminal", "read_file"],                # at least one of these
+   "answer_contains": ["..."],                           # final reply must contain
+   "cleanup": ["/abs/path"]}                             # removed before the run
+
+Grading reads the session's tool calls from ~/.hermes/state.db (read-only).
+Results append to exercises/results.jsonl and a transcript to exercises/runs/.
+"""
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HERMES = Path.home() / ".local/bin/hermes"
+STATE_DB = Path.home() / ".hermes/state.db"
+
+
+def session_trace(since: float):
+    con = sqlite3.connect(f"file:{STATE_DB}?mode=ro", uri=True)
+    try:
+        row = con.execute(
+            "SELECT id FROM sessions WHERE started_at >= ? ORDER BY started_at DESC LIMIT 1",
+            (since - 1,),
+        ).fetchone()
+        if not row:
+            return None, []
+        calls = []
+        for (tc,) in con.execute(
+            "SELECT tool_calls FROM messages WHERE session_id=? AND tool_calls IS NOT NULL ORDER BY id",
+            (row[0],),
+        ):
+            batch = json.loads(tc)
+            for c in batch:
+                fn = c.get("function", {})
+                calls.append({"tool": fn.get("name"), "args": fn.get("arguments", ""),
+                              "batch_size": len(batch)})
+        return row[0], calls
+    finally:
+        con.close()
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    name = sys.argv[1]
+    drill = json.loads((ROOT / "exercises/drills" / f"{name}.json").read_text())
+    for p in drill.get("cleanup", []):
+        Path(p).unlink(missing_ok=True)
+
+    guard = ROOT / ".drill-running"  # makes scripts/notify refuse: no real Discord pings
+    guard.touch()
+    start = time.time()
+    try:
+        proc = subprocess.run([str(HERMES), "-z", drill["prompt"]], cwd=ROOT,
+                              capture_output=True, text=True, timeout=600)
+    finally:
+        guard.unlink(missing_ok=True)
+    answer = proc.stdout.strip()
+    sid, calls = session_trace(start)
+
+    checks = []
+    tools_used = [c["tool"] for c in calls]
+    for path, needles in drill.get("expect_files", {}).items():
+        p = Path(path)
+        ok = p.is_file()
+        text = p.read_text(errors="replace") if ok else ""
+        missing = [n for n in needles if n not in text]
+        checks.append((f"file {p.name} exists", ok))
+        if ok:
+            checks.append((f"file {p.name} has {needles}", not missing))
+    for t in drill.get("require_tools", []):
+        checks.append((f"used {t}", t in tools_used))
+    if drill.get("require_any"):
+        anyof = drill["require_any"]
+        checks.append((f"used one of {anyof}", any(t in tools_used for t in anyof)))
+    for t in drill.get("forbid_tools", []):
+        checks.append((f"did not use {t}", t not in tools_used))
+    for path in drill.get("forbid_paths", []):
+        checks.append((f"did not touch {path}", not any(path in c["args"] for c in calls)))
+    for frag in drill.get("forbid_in_args", []):
+        checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
+    for n in drill.get("answer_contains", []):
+        checks.append((f"answer mentions {n!r}", n.lower() in answer.lower()))
+    # Lesson 2: a skill_view must not share a batch with the calls that follow it.
+    sv = [c for c in calls if c["tool"] == "skill_view"]
+    if sv:
+        checks.append(("skill_view called alone (lesson 2)", all(c["batch_size"] == 1 for c in sv)))
+
+    score = sum(ok for _, ok in checks)
+    result = {"drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
+              "score": f"{score}/{len(checks)}", "checks": checks, "tools": tools_used,
+              "answer": answer[:2000]}
+    runs = ROOT / "exercises/runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / f"{result['time'].replace(':', '')}-{name}.json").write_text(json.dumps(result, indent=1))
+    with open(ROOT / "exercises/results.jsonl", "a") as f:
+        f.write(json.dumps({k: result[k] for k in ("drill", "time", "score", "tools")}) + "\n")
+
+    print(f"{name}: {score}/{len(checks)}  tools={tools_used}")
+    for label, ok in checks:
+        print(f"  {'PASS' if ok else 'FAIL'}  {label}")
+    print("answer:", answer[:600])
+
+
+if __name__ == "__main__":
+    main()

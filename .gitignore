@@ -2,3 +2,6 @@
 *.lock
 *.log
 .DS_Store
+sandbox/
+exercises/runs/
+.drill-running

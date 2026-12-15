@@ -1,4 +1,11 @@
 #!/bin/sh
 # Discord ping via Hermes' gateway credentials; no LLM involved.
+# Refuses while a drill is running (scripts/drill.py creates .drill-running),
+# so practice runs never reach the real Discord server.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -e "$root/.drill-running" ]; then
+  echo "notify blocked: a drill is running (practice mode). Nothing was sent." >&2
+  exit 3
+fi
 [ -n "$1" ] || { echo "usage: notify <message>" >&2; exit 2; }
 exec "$HOME/.local/bin/hermes" send -t 'discord:#geral_aberto' "$1"
