@@ -1,0 +1,9 @@
+#!/bin/sh
+# Claude -> Hermes, one-shot. Saves the transcript under exercises/.
+[ -n "$1" ] || { echo "usage: ask-hermes <prompt>" >&2; exit 2; }
+root="$(cd "$(dirname "$0")/.." && pwd)"
+out="$root/exercises/ask-$(date +%Y%m%dT%H%M%S).md"
+cd "$root" || exit 1
+printf '# Prompt\n\n%s\n\n# Hermes\n\n' "$1" > "$out"
+"$HOME/.local/bin/hermes" -z "$1" | tee -a "$out"
+echo "saved: $out" >&2

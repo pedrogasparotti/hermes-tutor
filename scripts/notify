@@ -1,0 +1,4 @@
+#!/bin/sh
+# Discord ping via Hermes' gateway credentials; no LLM involved.
+[ -n "$1" ] || { echo "usage: notify <message>" >&2; exit 2; }
+exec "$HOME/.local/bin/hermes" send -t 'discord:#geral_aberto' "$1"

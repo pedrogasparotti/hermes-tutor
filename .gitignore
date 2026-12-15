@@ -1,0 +1,4 @@
+.env
+*.lock
+*.log
+.DS_Store
