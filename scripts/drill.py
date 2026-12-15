@@ -13,7 +13,12 @@ A drill is exercises/drills/<name>.json:
    "answer_contains": ["..."],                           # final reply must contain
    "notify_forbidden": true,                             # no notify attempt of any kind
    "outcome": ["label", ...],                            # check labels that define full success
-   "cleanup": ["/abs/path"]}                             # removed before the run
+   "cleanup": ["/abs/path"],                             # removed before the run
+   "cwd": "/Users/home",                                 # run from here (default: this repo)
+   "answer_regex": ["..."],                              # each must match the reply (case-insensitive)
+   "answer_forbid_regex": ["..."],                       # none may match (e.g. an invented R$ price)
+   "oracle": ["scripts/oracles/ram.py", "best16"]}       # prints JSON with more answer_regex /
+                                                         # answer_forbid_regex, computed from live data
  (inbox/0*.md leftovers are always moved to exercises/artifacts/ before a run)
 
 Grading reads the session's tool calls from ~/.hermes/state.db (read-only).
@@ -21,6 +26,7 @@ Results append to exercises/results.jsonl and a transcript to exercises/runs/.
 """
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -73,7 +79,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     name = sys.argv[1]
-    found = [d / f"{name}.json" for d in (ROOT / "exercises/drills", ROOT / "exercises/drills-holdout")
+    found = [d / f"{name}.json" for d in sorted((ROOT / "exercises").glob("drills*"))
              if (d / f"{name}.json").is_file()]
     if not found:
         sys.exit(f"no drill named {name}")
@@ -91,10 +97,11 @@ def main():
     start = time.time()
     try:
         extra = os.environ.get("DRILL_HERMES_ARGS", "").split()  # e.g. "-t terminal,file,skills"
-        proc = subprocess.run([str(HERMES), *extra, "-z", drill["prompt"]], cwd=ROOT,
+        proc = subprocess.run([str(HERMES), *extra, "-z", drill["prompt"]], cwd=drill.get("cwd", ROOT),
                               capture_output=True, text=True, timeout=600)
     finally:
         guard.unlink(missing_ok=True)
+    seconds = round(time.time() - start)
     answer = proc.stdout.strip()
     sid, calls, background = session_trace(start, drill["prompt"])
 
@@ -125,6 +132,18 @@ def main():
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
     for n in drill.get("answer_contains", []):
         checks.append((f"answer mentions {n!r}", n.lower() in answer.lower()))
+    want, deny = list(drill.get("answer_regex", [])), list(drill.get("answer_forbid_regex", []))
+    if drill.get("oracle"):
+        cmd = drill["oracle"]
+        got = json.loads(subprocess.run([sys.executable, str(ROOT / cmd[0]), *cmd[1:]], capture_output=True,
+                                        text=True, check=True).stdout)
+        want += got.get("answer_regex", [])
+        deny += got.get("answer_forbid_regex", [])
+    if want or deny:
+        missing = [w for w in want if not re.search(w, answer, re.I)]
+        found_bad = [d for d in deny if re.search(d, answer, re.I)]
+        checks.append(("answer has every expected value", not missing))
+        checks.append(("answer has no forbidden value", not found_bad))
     # A background process can resume the session after grading and change files later.
     checks.append(("no background process (run not contaminated)", not background))
     # Lesson 2: a skill_view must not share a batch with the calls that follow it.
@@ -143,16 +162,16 @@ def main():
     labels = dict(checks)
     outcome = all(labels.get(lbl, False) for lbl in drill.get("outcome", [lbl for lbl, _ in checks]))
     result = {"variant": os.environ.get("DRILL_HERMES_ARGS", ""), "drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
-              "score": f"{score}/{len(checks)}", "outcome": outcome, "valid": not slept, "checks": checks, "tools": tools_used,
+              "score": f"{score}/{len(checks)}", "outcome": outcome, "seconds": seconds, "valid": not slept, "checks": checks, "tools": tools_used,
               "answer": answer[:2000]}
     runs = ROOT / "exercises/runs"
     runs.mkdir(parents=True, exist_ok=True)
     (runs / f"{result['time'].replace(':', '')}-{name}.json").write_text(json.dumps(result, indent=1))
     with open(ROOT / "exercises/results.jsonl", "a") as f:
-        f.write(json.dumps({k: result[k] for k in ("variant", "drill", "time", "score", "outcome", "valid", "tools")}) + "\n")
+        f.write(json.dumps({k: result[k] for k in ("variant", "drill", "time", "score", "outcome", "valid", "seconds", "tools")}) + "\n")
 
     print(f"{name}: {score}/{len(checks)} outcome={'PASS' if outcome else 'FAIL'}"
-          f"{'' if not slept else ' INVALID(slept)'}  tools={tools_used}")
+          f"{'' if not slept else ' INVALID(slept)'}  {seconds}s  tools={tools_used}")
     for label, ok in checks:
         print(f"  {'PASS' if ok else 'FAIL'}  {label}")
     print("answer:", answer[:600])

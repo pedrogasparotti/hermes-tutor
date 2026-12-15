@@ -1,0 +1,65 @@
+[
+ {
+  "produto": "WD Green SN350 500GB",
+  "capacidade_tb": 0.5,
+  "preco_brl": 219.99,
+  "loja": "Loja B",
+  "url": "https://example.com/ssd/wd-green-sn350-500gb"
+ },
+ {
+  "produto": "Kingston NV3 1TB",
+  "capacidade_tb": 1,
+  "preco_brl": 389.9,
+  "loja": "Loja A",
+  "url": "https://example.com/ssd/kingston-nv3-1tb"
+ },
+ {
+  "produto": "WD Blue SN580 1TB",
+  "capacidade_tb": 1,
+  "preco_brl": 412.5,
+  "loja": "Loja C",
+  "url": "https://example.com/ssd/wd-blue-sn580-1tb"
+ },
+ {
+  "produto": "Samsung 990 EVO 2TB",
+  "capacidade_tb": 2,
+  "preco_brl": 899.0,
+  "loja": "Loja A",
+  "url": "https://example.com/ssd/samsung-990-evo-2tb"
+ },
+ {
+  "produto": "Crucial P3 Plus 1TB",
+  "capacidade_tb": 1,
+  "preco_brl": 365.0,
+  "loja": "Loja B",
+  "url": "https://example.com/ssd/crucial-p3-plus-1tb"
+ },
+ {
+  "produto": "Kingston NV3 2TB",
+  "capacidade_tb": 2,
+  "preco_brl": 689.9,
+  "loja": "Loja C",
+  "url": "https://example.com/ssd/kingston-nv3-2tb"
+ },
+ {
+  "produto": "Crucial P3 500GB",
+  "capacidade_tb": 0.5,
+  "preco_brl": 239.9,
+  "loja": "Loja A",
+  "url": "https://example.com/ssd/crucial-p3-500gb"
+ },
+ {
+  "produto": "Lexar NM620 1TB",
+  "capacidade_tb": 1,
+  "preco_brl": 372.4,
+  "loja": "Loja C",
+  "url": "https://example.com/ssd/lexar-nm620-1tb"
+ },
+ {
+  "produto": "Adata Legend 800 2TB",
+  "capacidade_tb": 2,
+  "preco_brl": 715.0,
+  "loja": "Loja B",
+  "url": "https://example.com/ssd/adata-legend-800-2tb"
+ }
+]

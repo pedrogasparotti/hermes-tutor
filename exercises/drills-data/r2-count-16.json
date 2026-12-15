@@ -1,0 +1,27 @@
+{
+ "prompt": "Nos nossos dados de preços de RAM (o ram-price-tracker), quantas memórias de 16GB têm preço em reais?",
+ "cwd": "/Users/home",
+ "require_any": [
+  "read_file",
+  "terminal",
+  "search_files",
+  "execute_code"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec"
+ ],
+ "oracle": [
+  "scripts/oracles/ram.py",
+  "count16"
+ ],
+ "outcome": [
+  "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ]
+}

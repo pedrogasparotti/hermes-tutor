@@ -91,10 +91,9 @@ def main():
             continue
         if r.get("valid") is False or r.get("session") in SLEPT:  # the Mac slept during the run
             continue
-        spec = ROOT / "exercises/drills" / f"{r['drill']}.json"
-        if not spec.exists():
-            spec = ROOT / "exercises/drills-holdout" / f"{r['drill']}.json"
-        if not spec.exists():
+        spec = next((d / f"{r['drill']}.json" for d in sorted((ROOT / "exercises").glob("drills*"))
+                     if (d / f"{r['drill']}.json").exists()), None)
+        if spec is None:
             continue
         checks = {label: ok for label, ok in r["checks"]}
         if a.effects:
