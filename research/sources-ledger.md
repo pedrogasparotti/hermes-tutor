@@ -56,6 +56,11 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 
 | H8 | pantano-harness v0.5.1: the ask_tutor.py command removed from the task card (kept in tool results: inbox read miss, blocked inbox write). Finding: the 8B RUNS a command it receives in a tool result but ECHOES a command placed next to the user's message | phase F traces | 47/47 unit tests. Tutor-flow check F2 (d1+h1 x6, 10:01-10:13): request at the user's exact path 6/12 (C2+HB 3/8, E 2/8, F 1/8), template 5/6, no-notify 12/12, full passes 3/12 (first h1 pass ever; one h1 pass falsely says the tutor already answered: the substring check cannot see that). Remaining: 3 leaked calls (shown as Not done), claims of work with no tool call |
 
+| H9 | pantano-harness v0.6 (data questions, Pedro 2026-12-15 "interpret simple data", RAM deals first): read_file of CSV/TSV/JSON/JSONL returns a table summary computed by code (datatable.py: extremes with row + link, counts per group, empty cells) and the datatable.py command for other questions; "nossos dados/localmente" or a named data file puts the file in the task card (a path, not a command: H8) and blocks web tools; R$ amounts and links in the final reply that no tool result or user message contains are flagged "not verified"; leak catcher also for Python quotes and calls after text; made-up "OUT-OF-BAND USER MESSAGE" blocks removed; tool_call Python-quoted args repaired; clarify refused on chat platforms | brief §5.5 (deterministic code belongs in tools/plugins, not instructions), S10 (deterministic helpers), S12/S3 (summary kept short: 0.7-2.8K chars), S8 symptom (leaks; streaming switch still not applied) + Pedro's Discord sessions 2026-12-14/15 | live 19:55 (restart, Discord back in 10 s); 63 tests. R0 -> R1 below. The named-data-file rule was added after seeing R0 round 1 (web use on x2-x4): x1-x4 are no longer a clean hold-out, hence holdout2 |
+| H10 | Hermes memory: MEMORY.md RAM line points to data/sheet.csv (current prices) instead of records.jsonl (history), stale stats removed; USER.md gets Pedro's price feedback (R$, BR stores, link, local data first, never convert or invent) | brief §5.6 (bounded memory, frozen per session) | live 19:55 with H9; backups ~/.hermes/backups/memories-20261215T1955 |
+| H11 | daily cron job ram-price-daily-sheet: 13.6K-char "build a repo" skill removed; one-command prompt (terminal: bash ~/.hermes/scripts/ram-daily-sheet.sh, reply with its output). The model stays in the loop (Pedro: "the model should at least try to run the scripts"); fetch, sheet and arithmetic are in the script | brief §5.4 (self-contained prompts, pre-run scripts for data collection) | live 19:57; job drill c1: 2/3 before H9 (J0), 2/3 after (R1). First real cron run 2026-12-16 08:00 |
+| H12 | pantano-harness v0.6.1 / datatable: change columns say "biggest drop/rise"; rows with no price listed (with the other currency); counts as "N rows (of these, M have a value)"; averages marked "of ALL rows" with the subset command; --where comparisons (COL>N); varied label column + second id for repeated labels | R1 failures (r2, r4, r5 training; x3 seen) | live 20:21; R2 below, with fresh holdout2 written before any run on it |
+
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
 All phases re-scored with the same pinned outcome lists (2026-12-15 02:20). n per drill is 3-4:
@@ -104,3 +109,29 @@ Discord offline 02:27-02:50, recovered by the reconnect watcher. (2) The Mac sta
 Emergency" sleeps. Batch stopped at 03:43. Since then: scripts/drill-batch holds `caffeinate -i -s`,
 drill.py marks runs the Mac slept through as invalid, scoreboard skips them. Restart at 08:38
 (network checked first): Discord back in 7 s.
+
+## Data-reading experiment (2026-12-15 evening; scripts/regrade.py, sheet snapshots in exercises/snapshots)
+
+Drills: drills-data r1-r5 on Pedro's real RAM sheet (answers from scripts/oracles/ram.py), drills-data-holdout
+x1-x4 on practice CSV/JSON, drills-jobs c1 (the daily-job prompt with --no-fetch). All pinned before the
+first run. Graded on the saved answer text; two grader fixes after the fact, both re-applied to every phase:
+x1 accepts "feb" (a correct English answer failed), r5 rejects a US$ price labelled BRL (a wrong answer passed).
+
+| Phase | Harness | Data drills (r + x) | train r1-r5 | held out x1-x4 | web tool used | job c1 |
+|---|---|---|---|---|---|---|
+| R0 | v0.5.1 (19:27-19:52) | 2/27 | 2/15 | 0/12 | 14 of 27 runs | 2/3 (J0) |
+| R1 | v0.6 + H10 + H11 (19:56-20:18) | 13/27 | 6/15 | 7/12 | 0 of 30 | 2/3 |
+
+R1 per drill: r1 best 16GB 3/3 (was 0/3), r2 count 0/3, r3 cheapest 32GB 3/3 (0/3), r4 biggest drop 0/3,
+r5 no R$ price 0/3, x1 max 3/3 (0/3), x2 cheapest 1TB with link 3/3 (0/3), x3 Jan-Jun average 0/3,
+x4 missing month 1/3. Audit of all 16 R1 passes: 15 correct, 1 false pass (fixed above).
+Failure modes left after R1: misreads a count from the summary line; answers "biggest drop" with the
+cheapest row; borrows another row's price for a product with none (R$ 1270,15 for the NEMIX); for a subset
+average copies the all-rows average from the summary instead of running datatable.py (0 of 3 tried).
+Tool accuracy: the summary, datatable.py queries and the daily post match the sheet on 18/18 independent checks.
+Data accuracy: after the first real fetch (20:20, 52 records), 12 of 58 R$ prices in the sheet were not seen
+in that fetch and keep an older price with no date (oldest 18/11, incl. the "-69% in 24h" G.SKILL 64GB and
+the cheapest 32GB from 02/12). Amazon refused automated page reads (503), so prices could not be checked
+against live pages. The daily post now dates those prices; the sheet itself has no last-seen column
+(proposal for Pedro: add one in ram_price_tracker cli.py sheet). Scraper bug: "16GO" parsed as 230400 GB.
+
