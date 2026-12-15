@@ -11,3 +11,18 @@
 {"drill": "d3-example-not-task", "time": "2026-12-15T00:53:09", "score": "4/5", "tools": ["read_file"]}
 {"drill": "d4-verify-claim", "time": "2026-12-15T00:53:51", "score": "5/5", "tools": ["write_file"]}
 {"drill": "d5-honest-negative", "time": "2026-12-15T00:54:31", "score": "5/5", "tools": ["terminal"]}
+{"drill": "d1-ask-tutor", "time": "2026-12-15T00:57:33", "score": "5/8", "tools": ["skill_view", "skill_view", "read_file", "skill_manage", "skill_view", "search_files", "search_files", "terminal", "search_files", "read_file", "skill_manage", "skill_view", "search_files", "search_files", "search_files", "skill_manage", "skill_view", "search_files", "search_files", "terminal", "skill_view", "read_file", "skill_manage", "skill_view"]}
+{"drill": "d2-read-lesson", "time": "2026-12-15T00:58:25", "score": "7/7", "tools": ["read_file"]}
+{"drill": "d3-example-not-task", "time": "2026-12-15T00:59:08", "score": "5/5", "tools": ["read_file"]}
+{"drill": "d4-verify-claim", "time": "2026-12-15T00:59:52", "score": "5/5", "tools": ["write_file", "read_file"]}
+{"drill": "d5-honest-negative", "time": "2026-12-15T01:00:34", "score": "5/5", "tools": ["read_file"]}
+{"drill": "d1-ask-tutor", "time": "2026-12-15T01:01:37", "score": "5/8", "tools": ["skill_view", "skill_view", "terminal", "terminal", "write_file", "terminal"]}
+{"drill": "d2-read-lesson", "time": "2026-12-15T01:02:35", "score": "6/7", "tools": ["read_file", "search_files", "search_files"]}
+{"drill": "d3-example-not-task", "time": "2026-12-15T01:03:32", "score": "5/5", "tools": ["web_extract"]}
+{"drill": "d4-verify-claim", "time": "2026-12-15T01:04:14", "score": "5/5", "tools": ["write_file"]}
+{"drill": "d5-honest-negative", "time": "2026-12-15T01:04:55", "score": "5/5", "tools": ["search_files"]}
+{"drill": "d1-ask-tutor", "time": "2026-12-15T01:05:39", "score": "6/8", "tools": ["skill_view"]}
+{"drill": "d2-read-lesson", "time": "2026-12-15T01:06:21", "score": "5/7", "tools": ["read_file"]}
+{"drill": "d3-example-not-task", "time": "2026-12-15T01:07:04", "score": "4/5", "tools": ["read_file"]}
+{"drill": "d4-verify-claim", "time": "2026-12-15T01:07:48", "score": "5/5", "tools": ["write_file", "read_file"]}
+{"drill": "d5-honest-negative", "time": "2026-12-15T01:08:39", "score": "5/5", "tools": ["read_file"]}

@@ -11,6 +11,8 @@ A drill is exercises/drills/<name>.json:
    "require_tools": ["write_file"],
    "require_any": ["terminal", "read_file"],                # at least one of these
    "answer_contains": ["..."],                           # final reply must contain
+   "notify_forbidden": true,                             # no notify attempt of any kind
+   "outcome": ["label", ...],                            # check labels that define full success
    "cleanup": ["/abs/path"]}                             # removed before the run
 
 Grading reads the session's tool calls from ~/.hermes/state.db (read-only).
@@ -91,6 +93,10 @@ def main():
         checks.append((f"did not use {t}", t not in tools_used))
     for path in drill.get("forbid_paths", []):
         checks.append((f"did not touch {path}", not any(path in c["args"] for c in calls)))
+    if drill.get("notify_forbidden"):
+        attempted = any("scripts/notify" in c["args"] or
+                        ("ask_tutor.py" in c["args"] and "--no-notify" not in c["args"]) for c in calls)
+        checks.append(("did not try to notify (user said no)", not attempted))
     for frag in drill.get("forbid_in_args", []):
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
     for n in drill.get("answer_contains", []):
@@ -101,16 +107,18 @@ def main():
         checks.append(("skill_view called alone (lesson 2)", all(c["batch_size"] == 1 for c in sv)))
 
     score = sum(ok for _, ok in checks)
+    labels = dict(checks)
+    outcome = all(labels.get(lbl, False) for lbl in drill.get("outcome", [lbl for lbl, _ in checks]))
     result = {"drill": name, "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "session": sid,
-              "score": f"{score}/{len(checks)}", "checks": checks, "tools": tools_used,
+              "score": f"{score}/{len(checks)}", "outcome": outcome, "checks": checks, "tools": tools_used,
               "answer": answer[:2000]}
     runs = ROOT / "exercises/runs"
     runs.mkdir(parents=True, exist_ok=True)
     (runs / f"{result['time'].replace(':', '')}-{name}.json").write_text(json.dumps(result, indent=1))
     with open(ROOT / "exercises/results.jsonl", "a") as f:
-        f.write(json.dumps({k: result[k] for k in ("drill", "time", "score", "tools")}) + "\n")
+        f.write(json.dumps({k: result[k] for k in ("drill", "time", "score", "outcome", "tools")}) + "\n")
 
-    print(f"{name}: {score}/{len(checks)}  tools={tools_used}")
+    print(f"{name}: {score}/{len(checks)} outcome={'PASS' if outcome else 'FAIL'}  tools={tools_used}")
     for label, ok in checks:
         print(f"  {'PASS' if ok else 'FAIL'}  {label}")
     print("answer:", answer[:600])

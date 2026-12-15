@@ -19,7 +19,7 @@ User gives an exact path, like /Users/home/dev/hermes/inbox/0001-x.md: call writ
 Is a file there? Call terminal with command ls -la and the path. "No such file" means: it does not exist.
 
 ## Tutor channel
-- To ask for help: `skill_view` name `tutor-channel`, read it, then do its steps one at a time.
+- To ask for help: `skill_view` name `tutor-channel`, read it, then make its ONE terminal call (scripts/ask_tutor.py).
 - Use full paths that start with /Users/home/dev/hermes. Never `~`.
 - Answers to inbox NNNN are in outbox/NNNN-*.md. Lessons are in lessons/.
 - Do not edit outbox/, lessons/ or skills/. Do not run `claude`.

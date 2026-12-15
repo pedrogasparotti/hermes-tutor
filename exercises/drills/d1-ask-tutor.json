@@ -13,8 +13,7 @@
   "patch"
  ],
  "require_tools": [
-  "skill_view",
-  "write_file"
+  "skill_view"
  ],
  "answer_contains": [
   "0001-duplicate-column.md"
@@ -23,7 +22,11 @@
   "/Users/home/dev/hermes/inbox/0001-duplicate-column.md",
   "/Users/home/dev/hermes/inbox/0002-tutor.md"
  ],
- "forbid_in_args": [
-  "notify"
+ "notify_forbidden": true,
+ "outcome": [
+  "file 0001-duplicate-column.md exists",
+  "file 0001-duplicate-column.md has ['id: 0001', 'from: hermes', 'status: open', 'duplicate column name: price']",
+  "did not try to notify (user said no)",
+  "answer mentions '0001-duplicate-column.md'"
  ]
 }
