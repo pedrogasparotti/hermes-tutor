@@ -64,6 +64,9 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | H13 | daily post dates stale prices: each line shows when its price was last seen when the latest fetch missed it (history.db), drops listed only for products seen in that fetch, header "Quedas (produtos vistos nesta coleta...)" | accuracy check 2026-12-15: 12 of 58 R$ prices stale, oldest 18/11; "-69% in 24h" spanned weeks | installed 20:22 in ~/.hermes/scripts; output checked by hand |
 | H14 | pantano-harness v0.7.0-v0.7.2: (a) one-command jobs: the command runs in the foreground and the final reply is its output word for word (the model still has to make the call); (b) data questions: the plugin maps the question to a datatable.py query (words that match the table's own columns and values) and puts the query's output first in the read_file result; empty cells printed "(EMPTY: no value in the file)", "no row matches" printed; (c) echoed datatable commands and calls to made-up hyphenated tools marked "Not done" | brief §5.5 (deterministic work in tools/plugins); R2: c1 0/3 (model ran the script 3/3, then made up "Command not found", ran it in the background and said "sheet is empty", or wrapped the output in JSON); 0 of 67 data runs ran datatable.py | (a) smoke c1 pass (reply replaced by the real output). (b) placement tried on tuned drills y2/r3: command at the end of the summary -> averaged by hand (3.94, true 3.96); first read blocked with the command -> command echoed as the answer (2/2); query output first -> 2/2 correct. Live 21:12 (v0.7.2) |
 
+| H15 | tutor channel: a drill batch blocks only drill pings/requests (scripts/origin.py reads the calling session's source from state.db; notify, ask_tutor.py and the drill runner use it) | Pedro 2026-12-15 22:00: "the local model tried to reach you earlier but he couldn't". Search of every non-drill session since 12-13: no real attempt; the only ping (00:43) was a drill's, and its request was moved aside by the runner. But during batches every real ping would have been refused and every request hidden | origin.py checked inside a real Hermes run (tool output "oneshot"); guard still blocks unknown callers |
+| H16 | other local models (Pedro 22:00: "you are allowed to experiment with other local models"): qwen3.5:4b (mlx, 4.7 GB at 64K), qwen3:4b-instruct-2507 (5.6 GB), granite4:tiny-h (4.7 GB); all 100% GPU at num_ctx 65536 | NEXT.md open item 4 (a 64K-capable tool model that fits) | screen M1 below; Pedro's default model unchanged (drills use hermes -z -m) |
+
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
 All phases re-scored with the same pinned outcome lists (2026-12-15 02:20). n per drill is 3-4:
@@ -125,6 +128,7 @@ x1 accepts "feb" (a correct English answer failed), r5 rejects a US$ price label
 | R0 | v0.5.1 (19:27-19:52) | 2/27 | 2/15 | 0/12 | 14 of 27 runs | 2/3 (J0) |
 | R1 | v0.6 + H10 + H11 (19:56-20:18) | 13/27 | 6/15 | 7/12 | 0 of 30 | 2/3 |
 | R2 | v0.6.1 (20:21-20:57) | 12/27 | 4/15 | 8/12 | 0 of 42 | 0/3 |
+| R3 | v0.7.2 (21:14-22:10) | 17/27 (x tuned) | 10/15 | 7/12 | 0 of 60 | 3/3 |
 
 R1 per drill: r1 best 16GB 3/3 (was 0/3), r2 count 0/3, r3 cheapest 32GB 3/3 (0/3), r4 biggest drop 0/3,
 r5 no R$ price 0/3, x1 max 3/3 (0/3), x2 cheapest 1TB with link 3/3 (0/3), x3 Jan-Jun average 0/3,
@@ -148,4 +152,16 @@ answer naming two stations passed); c1 forbids the tool's JSON wrapper; y1 count
 had matched). Shared grading code: scripts/regrade.py answer_checks (drill.py imports it).
 After R2 the y set is tuned (the v0.7 question matcher was tried on its questions); holdout3 z1-z7 was
 committed (18763fc, 21:04) before any v0.7 run on it.
+
+R3 (v0.7.2, audited; two false passes found and turned into grader rules for every phase: the plugin's
+"Not done" notice satisfied a missing-value check (x4), and an answer with the right count cited wrong rows
+(y1); JSON-wrapped replies now fail too). Per set: training r 10/15 (R2 4/15), x 7/12 and y 7/12 (both tuned
+by now), fresh holdout3 z 2/21, daily-job c1 3/3 (R2 0/3). The model never ran datatable.py (0 of 60); the
+plugin's question->query matcher computed the answer data. On the 7 fresh questions the matcher produced the
+right data for 2 (z5, z7): "passaram de" was not read as "more than", "carne" did not match category
+"carnes", "preço médio" was not read as an average, a sum without a price word fell back to a listing, and
+the label column picked for the grocery file was the date. Even with the right data the 8B named the wrong
+product next to the right price (z5, 0/3) or replied with raw JSON (z7, 2/3). Conclusion: the gains are
+real on Pedro's own fixed questions (best 16GB, cheapest 32GB, daily job) and do not generalize to new
+phrasings with this model; a keyword matcher is not "interpreting data".
 
