@@ -20,7 +20,7 @@ th{font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
 </head><body><main>
 <h1>Hermes drills · methods</h1>
 <p class="small">What each term on <a href="dashboard.html">the dashboard</a> means and how each number is computed.
-Examples use the same data (524 graded runs, 2026-12-16 01:04). Code: <code>scripts/dashboard.py</code>.</p>
+Examples use the same data (530 graded runs, 2026-12-16 01:07). Code: <code>scripts/dashboard.py</code>.</p>
 <script>for(const a of document.querySelectorAll('a[href="dashboard.html"]'))a.href+=location.hash</script>
 
 <h2>1. Runs, drills, rounds, phases</h2>
@@ -118,19 +118,40 @@ every tool call, and loading the model when Ollama had to load it.</dd>
 <dd>The five values are the minimum, lower hinge <var>H<sub>L</sub></var>, median, upper hinge <var>H<sub>U</sub></var> and maximum.
 The box runs from <var>H<sub>L</sub></var> to <var>H<sub>U</sub></var>; the thick line is the median.
 IQR = <var>H<sub>U</sub></var> − <var>H<sub>L</sub></var>. Whiskers reach the most extreme values inside
-[<var>H<sub>L</sub></var> − 1.5·IQR, <var>H<sub>U</sub></var> + 1.5·IQR]. Example: qwen3.5:4b, 71 runs:
-median 45 s, hinges 23–66 s, whiskers 17–298 s.</dd>
+[<var>H<sub>L</sub></var> − 1.5·IQR, <var>H<sub>U</sub></var> + 1.5·IQR]. Example: qwen3.5:4b, 77 runs:
+median 43 s, hinges 23–66 s, whiskers 17–298 s.</dd>
 <dt>Dots</dt><dd>Every run, moved up or down by a random amount (±14 px, fixed seed) so they overlap less. The vertical
 position means nothing.</dd>
 <dt>×</dt><dd>A run stopped at the 600 s limit; its true time is at least 600 s.</dd>
 </dl>
 
-<h2>10. Models</h2>
+<h2>10. Resources per answer</h2>
+<p><code>scripts/resmon.py</code> samples the Mac once a second, read-only, without sudo. A run uses the samples inside
+its window (end − seconds, end]; runs with less than 90% of their seconds sampled are left out
+(24 sampled runs so far: qwen3.5:4b).</p>
+<dl>
+<dt>CPU cores busy, mean</dt><dd>CPU time used by the model runner (<code>ollama runner</code>), the Ollama server and
+Hermes's Python processes, divided by wall time. From the change in each process's cumulative CPU time (<code>ps</code>)
+between samples, not ps's smoothed %CPU. 1.0 = one core fully busy; the Mac has 10 (6 performance, 4 efficiency).</dd>
+<dt>CPU s</dt><dd>The same CPU time, summed over the answer (table only).</dd>
+<dt>GPU busy, mean %</dt><dd>The GPU's "Device Utilization %" (<code>ioreg</code>, IOAccelerator), averaged over the
+answer. It is for the whole Mac, but during a run the model is the main GPU user.</dd>
+<dt>Model in GPU memory</dt><dd>The loaded model's size in GPU memory as Ollama reports it (<code>/api/ps</code>,
+size_vram): weights plus the 65,536-token context cache. On this Mac GPU memory is part of the 16 GB of RAM;
+macOS lets the GPU use about 10.7 GB of it.</dd>
+<dt>Mac memory in use, peak</dt><dd>The highest (active + wired + compressed pages) × page size during the answer
+(<code>vm_stat</code>): everything running on the Mac, not only Hermes and the model.</dd>
+<dt>swap GB, input/output tokens</dt><dd>Swap in use at the peak (<code>sysctl vm.swapusage</code>); tokens the model
+read and wrote in the run's Hermes session (<code>~/.hermes/state.db</code>), table only.</dd>
+</dl>
+<p>Box and dots as in section 9, on a linear scale with its own range per measure.</p>
+
+<h2>11. Models</h2>
 <table><thead><tr><th>label</th><th>Ollama tag</th><th>parameters</th><th>quantization</th><th>architecture</th><th>max context</th></tr></thead>
 <tbody><tr><td>qwen3.5:4b</td><td><code>qwen3.5:4b</code></td><td>4.5B</td><td>nvfp4</td><td>qwen3_5</td><td class='n'>262144</td></tr><tr><td>qwen3:4b-2507</td><td><code>qwen3:4b-instruct-2507-q4_K_M</code></td><td>4.0B</td><td>Q4_K_M</td><td>qwen3</td><td class='n'>262144</td></tr><tr><td>llama3.1:8b</td><td><code>llama3.1:8b</code></td><td>8.0B</td><td>Q4_K_M</td><td>llama</td><td class='n'>131072</td></tr><tr><td>granite4:tiny-h</td><td><code>granite4:tiny-h</code></td><td>6.9B</td><td>Q4_K_M</td><td>granitehybrid</td><td class='n'>1048576</td></tr></tbody></table>
 <p>Every model ran on the same Mac with the same Ollama settings: a 65,536-token context window, whatever its maximum.</p>
 
-<h2>11. Limits</h2>
+<h2>12. Limits</h2>
 <ul>
 <li>The intervals and p-values treat runs as independent. Runs of the same drill repeat the same question, so they are
 not; the real uncertainty is larger than shown.</li>

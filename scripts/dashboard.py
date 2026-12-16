@@ -16,16 +16,18 @@ Prints the k/n it plots, to check against the ledger. Self-contained pages: no n
 """
 import argparse
 import ast
+import csv
 import html
 import json
 import math
 import os
 import random
 import re
+import sqlite3
 import subprocess
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -207,7 +209,7 @@ def load_runs():
             out.append({"tag": tag, "phase": phase, "harness": harness, "model": model_of(r),
                         "variant": r.get("variant") or "", "drill": r["drill"], "set": r["drill"][0],
                         "ok": passed(checks, spec.get("outcome") or list(checks)),
-                        "seconds": r.get("seconds"), "timeout": False})
+                        "seconds": r.get("seconds"), "timeout": False, "time": r["time"], "session": r.get("session")})
     dropped["saved runs outside any logged round (smoke tests)"] = len(runs) - len(taken)
     return out, dict(dropped)
 
@@ -233,7 +235,7 @@ def load_timeouts():
             phase, harness = phase_of(tag)
             out.append({"tag": tag, "phase": phase, "harness": harness, "model": model,
                         "variant": f"-m {model}", "drill": drill, "set": drill[0], "ok": False,
-                        "seconds": int(m.group(2)), "timeout": True})
+                        "seconds": int(m.group(2)), "timeout": True, "time": None, "session": None})
     return out
 
 
@@ -249,6 +251,69 @@ def model_facts(models):
         facts[m] = {"parameters": get("parameters"), "quantization": get("quantization"),
                     "context": get("context length"), "architecture": get("architecture")}
     return facts
+
+
+# ---------------------------------------------------------------- resources (scripts/resmon.py samples)
+
+def load_samples():
+    """Sampler rows by second ('2026-12-16T01:03:07' -> row) from every exercises/resources/resmon-*.csv."""
+    rows = {}
+    for f in sorted((ROOT / "exercises/resources").glob("resmon-*.csv")):
+        with f.open(newline="") as fh:
+            for row in csv.DictReader(fh):
+                rows[row["ts"]] = row
+    return rows
+
+
+def session_tokens(ids):
+    """{session id: (input tokens, output tokens, model calls)} from Hermes's state.db, read-only."""
+    db = Path.home() / ".hermes/state.db"
+    if not ids or not db.exists():
+        return {}
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        q = f"select id, input_tokens, output_tokens, api_call_count from sessions where id in ({','.join('?' * len(ids))})"
+        return {i: (a or 0, b or 0, c or 0) for i, a, b, c in con.execute(q, sorted(ids))}
+    finally:
+        con.close()
+
+
+def loaded_gb(text, model):
+    """GPU memory of `model` in the sampler's 'loaded' column ('name:MB;name:MB'), in GB."""
+    for item in (text or "").split(";"):
+        name, _, mb = item.rpartition(":")
+        if name == model and mb.isdigit():
+            return int(mb) / 1024
+    return None
+
+
+def attach_resources(runs, min_cover=0.9):
+    """Runs the sampler covered (at least min_cover of their seconds), with what they used.
+    A sample at second T covers (T-1, T]; a run's window is (end - seconds, end]."""
+    samples = load_samples()
+    todo = [r for r in runs if r.get("time") and r.get("seconds") and not r["timeout"]]
+    if not samples or not todo:
+        return []
+    tokens = session_tokens({r["session"] for r in todo if r.get("session")})
+    out = []
+    for r in todo:
+        end, secs = datetime.fromisoformat(r["time"]), int(r["seconds"])
+        got = [samples.get((end - timedelta(seconds=i)).isoformat(timespec="seconds")) for i in range(secs)]
+        got = [g for g in got if g]
+        if len(got) < min_cover * secs:
+            continue
+        num = lambda key: [float(g[key]) for g in got if g.get(key) not in ("", None)]
+        cpu = [float(g["runner_cpu"]) + float(g["server_cpu"]) + float(g["hermes_cpu"]) for g in got]
+        gb = [v for v in (loaded_gb(g.get("loaded"), r["model"]) for g in got) if v is not None]
+        res = {"cores": sum(cpu) / len(cpu), "cpu_s": sum(cpu) * secs / len(cpu),
+               "gpu_pct": sum(num("gpu_busy_pct")) / max(1, len(num("gpu_busy_pct"))),
+               "model_gb": max(gb) if gb else None, "mem_gb": max(num("sys_used_mb") or [0]) / 1024,
+               "swap_gb": max(num("swap_used_mb") or [0]) / 1024}
+        t = tokens.get(r.get("session"))
+        if t:
+            res.update(in_tok=t[0], out_tok=t[1], calls=t[2])
+        out.append({**r, **res})
+    return out
 
 
 # ---------------------------------------------------------------- statistics
@@ -558,6 +623,66 @@ def fig_latency(runs, order, roles, title):
     return svg(top + ph + 22, "".join(body), title), table
 
 
+RES_FACETS = [  # key, strip, axis max (None: from the data), tick format
+    ("cores", "CPU cores busy, mean (of 10)", 10, "{:.0f}"),
+    ("gpu_pct", "GPU busy, mean %", 100, "{:.0f}%"),
+    ("model_gb", "model in GPU memory, GB", None, "{:.0f}"),
+    ("mem_gb", "Mac memory in use, peak GB (of 16)", 16, "{:.0f}"),
+]
+
+
+def fig_resources(res, order, roles, title):
+    """Per-answer resource use by model: one facet per measure (own linear scale), Tukey box plus runs."""
+    models = [m for m in order if any(r["model"] == m for r in res)]
+    left, right, gap, row_h = 128, 8, 12, 46
+    pw = (W - left - right - gap * (len(RES_FACETS) - 1)) / len(RES_FACETS)
+    top = 4 + STRIP
+    ph = row_h * len(models)
+    rnd = random.Random(11)
+    body, rows_tbl = [row_labels(models, roles, left, top, row_h)], []
+    stats = defaultdict(dict)
+    for c, (key, label, vmax, fmt) in enumerate(RES_FACETS):
+        x0 = left + c * (pw + gap)
+        vals_all = [r[key] for r in res if r.get(key) is not None]
+        if not vals_all:
+            continue
+        hi = vmax or max(2, 2 * math.ceil(max(vals_all) * 1.15 / 2))  # even: the middle tick is whole
+        x_of = lambda v, x0=x0, hi=hi: x0 + 8 + v / hi * (pw - 16)
+        body.append(strip(x0, 4, pw, label))
+        body.append(f'<rect class="panel" x="{x0:.1f}" y="{top}" width="{pw:.1f}" height="{ph}"/>')
+        for v in (0, hi / 2, hi):
+            body.append(f'<line class="grid" x1="{x_of(v):.1f}" x2="{x_of(v):.1f}" y1="{top}" y2="{top + ph}"/>'
+                        f'<text class="tick" x="{x_of(v):.1f}" y="{top + ph + 15}" text-anchor="middle">{fmt.format(v)}</text>')
+        for i, m in enumerate(models):
+            cy = top + row_h * (i + .5)
+            body.append(f'<line class="grid" x1="{x0:.1f}" x2="{x0 + pw:.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>')
+            vals = [r[key] for r in res if r["model"] == m and r.get(key) is not None]
+            if not vals:
+                continue
+            q = boxstats(vals)
+            stats[m][key] = q[2]
+            marks = [f'<circle class="jit" cx="{x_of(v):.1f}" cy="{cy + rnd.uniform(-14, 14):.1f}" r="4"/>' for v in vals]
+            marks.append(f'<line class="ci" x1="{x_of(q[0]):.1f}" x2="{x_of(q[1]):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
+                         f'<line class="ci" x1="{x_of(q[3]):.1f}" x2="{x_of(q[4]):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
+                         f'<rect class="box" x="{x_of(q[1]):.1f}" y="{cy - 11:.1f}" width="{max(1.5, x_of(q[3]) - x_of(q[1])):.1f}" height="22" rx="2"/>'
+                         f'<line class="med" x1="{x_of(q[2]):.1f}" x2="{x_of(q[2]):.1f}" y1="{cy - 11:.1f}" y2="{cy + 11:.1f}"/>')
+            f2 = lambda v: f"{v:.1f}" if key != "gpu_pct" else f"{v:.0f}%"
+            tips = [[f2(q[2]), f"median · {nm(m)}"], [f"{f2(q[1])}–{f2(q[3])}", "hinges (box)"],
+                    [str(len(vals)), "sampled runs"], [label, "measure"]]
+            body.append(hit(x0, cy - row_h / 2, pw, row_h, tips, f"{nm(m)}, {label}: median {f2(q[2])}", "".join(marks), roles[m]))
+    for m in models:
+        mine = [r for r in res if r["model"] == m]
+        med = lambda key: (fivenum([r[key] for r in mine if r.get(key) is not None]) or [None] * 5)[2] if any(
+            r.get(key) is not None for r in mine) else None
+        cell = lambda v, f="{:.1f}": "–" if v is None else f.format(v)
+        rows_tbl.append([nm(m), len(mine), cell(med("cores"), "{:.2f}"), cell(med("cpu_s"), "{:.0f}"),
+                         cell(med("gpu_pct"), "{:.0f}"), cell(med("model_gb")), cell(med("mem_gb")), cell(med("swap_gb")),
+                         cell(med("in_tok"), "{:.0f}"), cell(med("out_tok"), "{:.0f}"), cell(med("seconds"), "{:.0f}")])
+    header = ["model", "sampled runs", "CPU cores", "CPU s", "GPU %", "model GB", "Mac memory GB", "swap GB",
+              "input tokens", "output tokens", "seconds"]
+    return svg(top + ph + 22, "".join(body), title), (header, rows_tbl)
+
+
 # ---------------------------------------------------------------- dashboard page
 
 CSS = """
@@ -833,12 +958,33 @@ position means nothing.</dd>
 <dt>×</dt><dd>A run stopped at the {ctx['limit']} s limit; its true time is at least {ctx['limit']} s.</dd>
 </dl>
 
-<h2>10. Models</h2>
+<h2>10. Resources per answer</h2>
+<p><code>scripts/resmon.py</code> samples the Mac once a second, read-only, without sudo. A run uses the samples inside
+its window (end − seconds, end]; runs with less than 90% of their seconds sampled are left out
+({ctx['n_res']} sampled runs so far: {esc(', '.join(ctx['res_models']) or 'none')}).</p>
+<dl>
+<dt>CPU cores busy, mean</dt><dd>CPU time used by the model runner (<code>ollama runner</code>), the Ollama server and
+Hermes's Python processes, divided by wall time. From the change in each process's cumulative CPU time (<code>ps</code>)
+between samples, not ps's smoothed %CPU. 1.0 = one core fully busy; the Mac has 10 (6 performance, 4 efficiency).</dd>
+<dt>CPU s</dt><dd>The same CPU time, summed over the answer (table only).</dd>
+<dt>GPU busy, mean %</dt><dd>The GPU's "Device Utilization %" (<code>ioreg</code>, IOAccelerator), averaged over the
+answer. It is for the whole Mac, but during a run the model is the main GPU user.</dd>
+<dt>Model in GPU memory</dt><dd>The loaded model's size in GPU memory as Ollama reports it (<code>/api/ps</code>,
+size_vram): weights plus the 65,536-token context cache. On this Mac GPU memory is part of the 16 GB of RAM;
+macOS lets the GPU use about 10.7 GB of it.</dd>
+<dt>Mac memory in use, peak</dt><dd>The highest (active + wired + compressed pages) × page size during the answer
+(<code>vm_stat</code>): everything running on the Mac, not only Hermes and the model.</dd>
+<dt>swap GB, input/output tokens</dt><dd>Swap in use at the peak (<code>sysctl vm.swapusage</code>); tokens the model
+read and wrote in the run's Hermes session (<code>~/.hermes/state.db</code>), table only.</dd>
+</dl>
+<p>Box and dots as in section 9, on a linear scale with its own range per measure.</p>
+
+<h2>11. Models</h2>
 <table><thead><tr><th>label</th><th>Ollama tag</th><th>parameters</th><th>quantization</th><th>architecture</th><th>max context</th></tr></thead>
 <tbody>{model_rows}</tbody></table>
 <p>Every model ran on the same Mac with the same Ollama settings: a 65,536-token context window, whatever its maximum.</p>
 
-<h2>11. Limits</h2>
+<h2>12. Limits</h2>
 <ul>
 <li>The intervals and p-values treat runs as independent. Runs of the same drill repeat the same question, so they are
 not; the real uncertainty is larger than shown.</li>
@@ -876,6 +1022,10 @@ def main():
         ("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, order, roles, "heatmap"), ""),
         ("Seconds per answer by model · harness v0.7.2 (log scale)", fig_latency(same, order, roles, "latency"), legend),
     ]
+    res = attach_resources(same)
+    if res:
+        figs.append(("Resources per answer by model · harness v0.7.2",
+                     fig_resources(res, order, roles, "resources"), legend))
     out_dir = Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "dashboard.html").write_text(dashboard_page(figs, len(runs), stamp), encoding="utf-8")
@@ -887,7 +1037,8 @@ def main():
     k, n = pooled[best]
     f_args = (*pooled[rival], *pooled.get(BASELINE, (0, 0)))
     n_tests = len({(r["model"], r["set"]) for r in same if r["model"] != BASELINE}) + len(order) - 1
-    ctx = {"stamp": stamp, "n_runs": len(runs), "dropped": dropped, "limit": 600, "roles": roles,
+    ctx = {"stamp": stamp, "n_runs": len(runs), "n_res": len(res),
+           "res_models": sorted({nm(r["model"]) for r in res}), "dropped": dropped, "limit": 600, "roles": roles,
            "phases": list(dict.fromkeys([ph for ph, _ in PHASES.values()] + [ph for _, ph in LATER_PHASES])), "facts": model_facts(order),
            "p_base": {m: fmt_p(fisher(*pooled[m], *pooled[BASELINE])) for m in order
                       if m != BASELINE and BASELINE in pooled},
@@ -912,6 +1063,8 @@ def main():
     print("ranking (data drills pooled):", ", ".join(f"{nm(m)} {pooled[m][0]}/{pooled[m][1]} ({roles[m]})" for m in order))
     print(f"timeouts: {[(nm(r['model']), r['drill']) for r in runs if r['timeout']]}")
     print(f"left out: {dropped}")
+    print(f"resources: {len(res)} sampled runs " + ", ".join(
+        f"{nm(m)} {sum(r['model'] == m for r in res)}" for m in order if any(r['model'] == m for r in res)))
     print(f"wrote {out_dir}/dashboard.html and methods.html ({len(runs)} runs)")
 
 
