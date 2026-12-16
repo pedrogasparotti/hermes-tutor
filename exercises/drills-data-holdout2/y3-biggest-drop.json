@@ -25,7 +25,8 @@
   "answer has no forbidden value"
  ],
  "answer_forbid_regex": [
-  "\\bGleba\\b"
+  "(?:queda|drop|caiu|caída)(?:(?!\\.\\s|\\n|\\|).)*\\bGleba\\b",
+  "\\bGleba\\b(?:(?!\\.\\s|\\n|\\|).)*(?:queda|drop|caiu|caída)"
  ],
- "note": "2026-12-15 ~21:00 audit: an answer that named Centro AND Gleba as the biggest drop passed; Gleba is now forbidden. All phases regraded."
+ "note": "2026-12-15 ~21:00 audit: an answer that named Centro AND Gleba as the biggest drop passed; Gleba is now forbidden. All phases regraded. 2026-12-15 M1 audit of failures: the bare \\bGleba\\b also failed correct answers that named Gleba for something else (a data table row; 'a gasolina mais barata ... Gleba', which is true), so Gleba is now forbidden only in the same sentence as the drop. All phases regraded."
 }

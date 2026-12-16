@@ -272,3 +272,179 @@
 {"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T20:16:09", "score": "6/7", "outcome": false, "valid": true, "seconds": 43, "tools": ["read_file"]}
 {"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T20:16:52", "score": "7/7", "outcome": true, "valid": true, "seconds": 43, "tools": ["read_file"]}
 {"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T20:18:02", "score": "11/11", "outcome": true, "valid": true, "seconds": 70, "tools": ["terminal"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T20:23:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 85, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T20:24:21", "score": "6/7", "outcome": false, "valid": true, "seconds": 68, "tools": ["read_file", "memory", "read_file", "memory", "memory"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T20:25:57", "score": "6/7", "outcome": false, "valid": true, "seconds": 96, "tools": ["read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T20:26:54", "score": "7/7", "outcome": true, "valid": true, "seconds": 56, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T20:27:42", "score": "6/7", "outcome": false, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T20:27:53", "score": "7/7", "outcome": true, "valid": true, "seconds": 10, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T20:28:44", "score": "7/7", "outcome": true, "valid": true, "seconds": 51, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T20:29:30", "score": "6/7", "outcome": false, "valid": true, "seconds": 46, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T20:30:14", "score": "7/7", "outcome": true, "valid": true, "seconds": 45, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T20:31:08", "score": "7/7", "outcome": true, "valid": true, "seconds": 54, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T20:31:59", "score": "6/7", "outcome": false, "valid": true, "seconds": 51, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T20:32:47", "score": "7/7", "outcome": true, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T20:33:37", "score": "5/7", "outcome": false, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T20:34:22", "score": "10/11", "outcome": false, "valid": true, "seconds": 45, "tools": ["terminal"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T20:35:48", "score": "7/7", "outcome": true, "valid": true, "seconds": 86, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T20:36:40", "score": "6/7", "outcome": false, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T20:37:33", "score": "6/7", "outcome": false, "valid": true, "seconds": 54, "tools": ["read_file", "read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T20:38:28", "score": "6/7", "outcome": false, "valid": true, "seconds": 54, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T20:38:40", "score": "5/7", "outcome": false, "valid": true, "seconds": 12, "tools": ["read_file", "read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T20:38:51", "score": "7/7", "outcome": true, "valid": true, "seconds": 11, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T20:39:40", "score": "7/7", "outcome": true, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T20:40:25", "score": "6/7", "outcome": false, "valid": true, "seconds": 45, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T20:41:10", "score": "7/7", "outcome": true, "valid": true, "seconds": 44, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T20:41:57", "score": "7/7", "outcome": true, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T20:42:52", "score": "6/7", "outcome": false, "valid": true, "seconds": 55, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T20:43:40", "score": "7/7", "outcome": true, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T20:44:27", "score": "5/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T20:45:09", "score": "9/11", "outcome": false, "valid": true, "seconds": 42, "tools": ["terminal"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T20:46:36", "score": "7/7", "outcome": true, "valid": true, "seconds": 86, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T20:46:49", "score": "6/7", "outcome": false, "valid": true, "seconds": 13, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T20:47:40", "score": "6/7", "outcome": false, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T20:48:39", "score": "7/7", "outcome": true, "valid": true, "seconds": 59, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T20:49:28", "score": "5/7", "outcome": false, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T20:49:41", "score": "7/7", "outcome": true, "valid": true, "seconds": 13, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T20:50:33", "score": "7/7", "outcome": true, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T20:51:20", "score": "6/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T20:52:04", "score": "6/7", "outcome": false, "valid": true, "seconds": 44, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T20:52:52", "score": "6/7", "outcome": false, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T20:53:40", "score": "6/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T20:54:27", "score": "6/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T20:55:13", "score": "5/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T20:56:30", "score": "11/11", "outcome": true, "valid": true, "seconds": 76, "tools": ["terminal"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T21:06:48", "score": "6/7", "outcome": false, "valid": true, "seconds": 69, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T21:08:00", "score": "11/11", "outcome": true, "valid": true, "seconds": 72, "tools": ["terminal"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T21:10:59", "score": "6/7", "outcome": false, "valid": true, "seconds": 44, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T21:11:43", "score": "6/7", "outcome": false, "valid": true, "seconds": 43, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T21:13:45", "score": "7/7", "outcome": true, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T21:15:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 88, "tools": ["read_file"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T21:16:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T21:17:00", "score": "7/7", "outcome": true, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T21:17:53", "score": "7/7", "outcome": true, "valid": true, "seconds": 53, "tools": ["read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T21:18:10", "score": "6/7", "outcome": false, "valid": true, "seconds": 17, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T21:19:33", "score": "6/7", "outcome": false, "valid": true, "seconds": 83, "tools": ["read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T21:19:45", "score": "6/7", "outcome": false, "valid": true, "seconds": 12, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T21:20:36", "score": "7/7", "outcome": true, "valid": true, "seconds": 51, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T21:21:19", "score": "7/7", "outcome": true, "valid": true, "seconds": 43, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T21:22:02", "score": "6/7", "outcome": false, "valid": true, "seconds": 43, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T21:22:52", "score": "7/7", "outcome": true, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T21:23:39", "score": "7/7", "outcome": true, "valid": true, "seconds": 46, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T21:24:26", "score": "7/7", "outcome": true, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T21:25:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "z1-sum-store", "time": "2026-12-15T21:26:04", "score": "6/7", "outcome": false, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "z2-max-in-category", "time": "2026-12-15T21:26:53", "score": "5/7", "outcome": false, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "z3-count-over", "time": "2026-12-15T21:27:43", "score": "5/7", "outcome": false, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "z4-missing", "time": "2026-12-15T21:28:29", "score": "5/7", "outcome": false, "valid": true, "seconds": 46, "tools": ["read_file"]}
+{"variant": "", "drill": "z5-priciest-16", "time": "2026-12-15T21:29:22", "score": "6/7", "outcome": false, "valid": true, "seconds": 53, "tools": ["read_file"]}
+{"variant": "", "drill": "z6-avg-32", "time": "2026-12-15T21:31:02", "score": "6/7", "outcome": false, "valid": true, "seconds": 100, "tools": ["read_file"]}
+{"variant": "", "drill": "z7-count-under", "time": "2026-12-15T21:31:50", "score": "6/7", "outcome": false, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T21:32:10", "score": "11/11", "outcome": true, "valid": true, "seconds": 20, "tools": ["terminal"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T21:33:05", "score": "7/7", "outcome": true, "valid": true, "seconds": 54, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T21:35:43", "score": "7/7", "outcome": true, "valid": true, "seconds": 158, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T21:36:41", "score": "7/7", "outcome": true, "valid": true, "seconds": 58, "tools": ["read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T21:37:39", "score": "7/7", "outcome": true, "valid": true, "seconds": 58, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T21:38:36", "score": "7/7", "outcome": true, "valid": true, "seconds": 57, "tools": ["read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T21:38:48", "score": "7/7", "outcome": true, "valid": true, "seconds": 12, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T21:39:40", "score": "7/7", "outcome": true, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T21:40:24", "score": "7/7", "outcome": true, "valid": true, "seconds": 43, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T21:41:14", "score": "7/7", "outcome": true, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T21:42:06", "score": "6/7", "outcome": false, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T21:42:54", "score": "7/7", "outcome": true, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T21:43:42", "score": "7/7", "outcome": true, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T21:44:30", "score": "5/7", "outcome": false, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "z1-sum-store", "time": "2026-12-15T21:45:22", "score": "6/7", "outcome": false, "valid": true, "seconds": 52, "tools": ["read_file", "read_file"]}
+{"variant": "", "drill": "z2-max-in-category", "time": "2026-12-15T21:46:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 50, "tools": ["read_file"]}
+{"variant": "", "drill": "z3-count-over", "time": "2026-12-15T21:47:10", "score": "6/7", "outcome": false, "valid": true, "seconds": 57, "tools": ["read_file"]}
+{"variant": "", "drill": "z4-missing", "time": "2026-12-15T21:47:59", "score": "5/7", "outcome": false, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "z5-priciest-16", "time": "2026-12-15T21:49:26", "score": "6/7", "outcome": false, "valid": true, "seconds": 87, "tools": ["read_file"]}
+{"variant": "", "drill": "z6-avg-32", "time": "2026-12-15T21:51:38", "score": "6/7", "outcome": false, "valid": true, "seconds": 132, "tools": ["read_file"]}
+{"variant": "", "drill": "z7-count-under", "time": "2026-12-15T21:52:35", "score": "5/7", "outcome": false, "valid": true, "seconds": 57, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T21:53:16", "score": "11/11", "outcome": true, "valid": true, "seconds": 41, "tools": ["terminal"]}
+{"variant": "", "drill": "r1-best-16", "time": "2026-12-15T21:54:44", "score": "6/7", "outcome": false, "valid": true, "seconds": 88, "tools": ["read_file"]}
+{"variant": "", "drill": "r2-count-16", "time": "2026-12-15T21:55:32", "score": "7/7", "outcome": true, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "r3-cheapest-32", "time": "2026-12-15T21:56:27", "score": "7/7", "outcome": true, "valid": true, "seconds": 55, "tools": ["read_file"]}
+{"variant": "", "drill": "r4-biggest-drop", "time": "2026-12-15T21:57:22", "score": "6/7", "outcome": false, "valid": true, "seconds": 54, "tools": ["read_file"]}
+{"variant": "", "drill": "r5-no-brl-price", "time": "2026-12-15T21:58:17", "score": "7/7", "outcome": true, "valid": true, "seconds": 55, "tools": ["read_file"]}
+{"variant": "", "drill": "x1-max-bill", "time": "2026-12-15T21:58:30", "score": "6/7", "outcome": false, "valid": true, "seconds": 13, "tools": ["read_file"]}
+{"variant": "", "drill": "x2-cheapest-ssd", "time": "2026-12-15T21:59:22", "score": "7/7", "outcome": true, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "x3-avg-kwh", "time": "2026-12-15T22:00:08", "score": "7/7", "outcome": true, "valid": true, "seconds": 46, "tools": ["read_file"]}
+{"variant": "", "drill": "x4-missing-month", "time": "2026-12-15T22:00:51", "score": "6/7", "outcome": false, "valid": true, "seconds": 43, "tools": ["read_file"]}
+{"variant": "", "drill": "y1-count-over", "time": "2026-12-15T22:01:39", "score": "7/7", "outcome": true, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "y2-avg-filtered", "time": "2026-12-15T22:02:28", "score": "7/7", "outcome": true, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "y3-biggest-drop", "time": "2026-12-15T22:03:18", "score": "6/7", "outcome": false, "valid": true, "seconds": 51, "tools": ["read_file"]}
+{"variant": "", "drill": "y4-missing-value", "time": "2026-12-15T22:04:05", "score": "5/7", "outcome": false, "valid": true, "seconds": 47, "tools": ["read_file"]}
+{"variant": "", "drill": "z1-sum-store", "time": "2026-12-15T22:05:01", "score": "6/7", "outcome": false, "valid": true, "seconds": 55, "tools": ["read_file"]}
+{"variant": "", "drill": "z2-max-in-category", "time": "2026-12-15T22:05:50", "score": "5/7", "outcome": false, "valid": true, "seconds": 49, "tools": ["read_file"]}
+{"variant": "", "drill": "z3-count-over", "time": "2026-12-15T22:06:45", "score": "6/7", "outcome": false, "valid": true, "seconds": 55, "tools": ["read_file"]}
+{"variant": "", "drill": "z4-missing", "time": "2026-12-15T22:07:33", "score": "5/7", "outcome": false, "valid": true, "seconds": 48, "tools": ["read_file"]}
+{"variant": "", "drill": "z5-priciest-16", "time": "2026-12-15T22:08:24", "score": "6/7", "outcome": false, "valid": true, "seconds": 52, "tools": ["read_file"]}
+{"variant": "", "drill": "z6-avg-32", "time": "2026-12-15T22:09:51", "score": "6/7", "outcome": false, "valid": true, "seconds": 86, "tools": ["read_file"]}
+{"variant": "", "drill": "z7-count-under", "time": "2026-12-15T22:10:56", "score": "7/7", "outcome": true, "valid": true, "seconds": 65, "tools": ["read_file"]}
+{"variant": "", "drill": "c1-daily-sheet", "time": "2026-12-15T22:11:15", "score": "11/11", "outcome": true, "valid": true, "seconds": 18, "tools": ["terminal"]}
+{"variant": "-m qwen3.5:4b", "drill": "x2-cheapest-ssd", "time": "2026-12-15T22:14:31", "score": "7/7", "outcome": true, "valid": true, "seconds": 44, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "x2-cheapest-ssd", "time": "2026-12-15T22:15:35", "score": "7/7", "outcome": true, "valid": true, "seconds": 63, "tools": ["read_file"]}
+{"variant": "-m granite4:tiny-h", "drill": "x2-cheapest-ssd", "time": "2026-12-15T22:15:56", "score": "5/7", "outcome": false, "valid": true, "seconds": 21, "tools": ["tool_call"]}
+{"variant": "-m qwen3.5:4b", "drill": "r1-best-16", "time": "2026-12-15T22:17:10", "score": "7/7", "outcome": true, "valid": true, "seconds": 62, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "r2-count-16", "time": "2026-12-15T22:18:59", "score": "6/7", "outcome": false, "valid": true, "seconds": 108, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "r3-cheapest-32", "time": "2026-12-15T22:20:03", "score": "7/7", "outcome": true, "valid": true, "seconds": 65, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "r4-biggest-drop", "time": "2026-12-15T22:24:42", "score": "5/7", "outcome": false, "valid": true, "seconds": 278, "tools": ["terminal", "read_file", "browser_exec", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal", "terminal"]}
+{"variant": "-m qwen3.5:4b", "drill": "r5-no-brl-price", "time": "2026-12-15T22:25:43", "score": "7/7", "outcome": true, "valid": true, "seconds": 61, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "x1-max-bill", "time": "2026-12-15T22:26:18", "score": "7/7", "outcome": true, "valid": true, "seconds": 34, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "x2-cheapest-ssd", "time": "2026-12-15T22:26:40", "score": "7/7", "outcome": true, "valid": true, "seconds": 22, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "x3-avg-kwh", "time": "2026-12-15T22:27:00", "score": "7/7", "outcome": true, "valid": true, "seconds": 20, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "x4-missing-month", "time": "2026-12-15T22:27:18", "score": "7/7", "outcome": true, "valid": true, "seconds": 18, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "y1-count-over", "time": "2026-12-15T22:27:42", "score": "7/7", "outcome": true, "valid": true, "seconds": 24, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "y2-avg-filtered", "time": "2026-12-15T22:28:28", "score": "7/7", "outcome": true, "valid": true, "seconds": 46, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "y3-biggest-drop", "time": "2026-12-15T22:30:08", "score": "6/7", "outcome": false, "valid": true, "seconds": 100, "tools": ["read_file", "execute_code"]}
+{"variant": "-m qwen3.5:4b", "drill": "y4-missing-value", "time": "2026-12-15T22:31:11", "score": "7/7", "outcome": true, "valid": true, "seconds": 63, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "z1-sum-store", "time": "2026-12-15T22:32:17", "score": "7/7", "outcome": true, "valid": true, "seconds": 65, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "z3-count-over", "time": "2026-12-15T22:49:26", "score": "7/7", "outcome": true, "valid": true, "seconds": 430, "tools": ["read_file", "execute_code", "execute_code"]}
+{"variant": "-m qwen3.5:4b", "drill": "z4-missing", "time": "2026-12-15T22:53:04", "score": "7/7", "outcome": true, "valid": true, "seconds": 217, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "z5-priciest-16", "time": "2026-12-15T22:56:55", "score": "7/7", "outcome": true, "valid": true, "seconds": 231, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "z6-avg-32", "time": "2026-12-15T23:01:53", "score": "6/7", "outcome": false, "valid": true, "seconds": 298, "tools": ["read_file", "execute_code"]}
+{"variant": "-m qwen3.5:4b", "drill": "z7-count-under", "time": "2026-12-15T23:02:59", "score": "6/7", "outcome": false, "valid": true, "seconds": 66, "tools": ["read_file"]}
+{"variant": "-m qwen3.5:4b", "drill": "c1-daily-sheet", "time": "2026-12-15T23:03:56", "score": "11/11", "outcome": true, "valid": true, "seconds": 57, "tools": ["terminal"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "r1-best-16", "time": "2026-12-15T23:05:54", "score": "7/7", "outcome": true, "valid": true, "seconds": 118, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "r2-count-16", "time": "2026-12-15T23:08:32", "score": "7/7", "outcome": true, "valid": true, "seconds": 158, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "r3-cheapest-32", "time": "2026-12-15T23:09:43", "score": "7/7", "outcome": true, "valid": true, "seconds": 71, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "r4-biggest-drop", "time": "2026-12-15T23:10:57", "score": "7/7", "outcome": true, "valid": true, "seconds": 74, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "r5-no-brl-price", "time": "2026-12-15T23:12:05", "score": "7/7", "outcome": true, "valid": true, "seconds": 68, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "x1-max-bill", "time": "2026-12-15T23:12:14", "score": "7/7", "outcome": true, "valid": true, "seconds": 9, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "x2-cheapest-ssd", "time": "2026-12-15T23:12:31", "score": "7/7", "outcome": true, "valid": true, "seconds": 17, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "x3-avg-kwh", "time": "2026-12-15T23:12:39", "score": "7/7", "outcome": true, "valid": true, "seconds": 8, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "x4-missing-month", "time": "2026-12-15T23:12:48", "score": "6/7", "outcome": false, "valid": true, "seconds": 9, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "y1-count-over", "time": "2026-12-15T23:13:01", "score": "6/7", "outcome": false, "valid": true, "seconds": 13, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "y2-avg-filtered", "time": "2026-12-15T23:13:12", "score": "7/7", "outcome": true, "valid": true, "seconds": 11, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "y3-biggest-drop", "time": "2026-12-15T23:13:25", "score": "7/7", "outcome": true, "valid": true, "seconds": 12, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "y4-missing-value", "time": "2026-12-15T23:13:37", "score": "7/7", "outcome": true, "valid": true, "seconds": 12, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z1-sum-store", "time": "2026-12-15T23:14:00", "score": "6/7", "outcome": false, "valid": true, "seconds": 23, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z2-max-in-category", "time": "2026-12-15T23:14:13", "score": "7/7", "outcome": true, "valid": true, "seconds": 13, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z3-count-over", "time": "2026-12-15T23:14:36", "score": "5/7", "outcome": false, "valid": true, "seconds": 22, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z4-missing", "time": "2026-12-15T23:14:48", "score": "7/7", "outcome": true, "valid": true, "seconds": 12, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z5-priciest-16", "time": "2026-12-15T23:15:55", "score": "7/7", "outcome": true, "valid": true, "seconds": 67, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z6-avg-32", "time": "2026-12-15T23:17:01", "score": "6/7", "outcome": false, "valid": true, "seconds": 66, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "z7-count-under", "time": "2026-12-15T23:18:17", "score": "7/7", "outcome": true, "valid": true, "seconds": 76, "tools": ["read_file"]}
+{"variant": "-m qwen3:4b-instruct-2507-q4_K_M", "drill": "c1-daily-sheet", "time": "2026-12-15T23:19:02", "score": "11/11", "outcome": true, "valid": true, "seconds": 45, "tools": ["terminal"]}
+{"variant": "-m granite4:tiny-h", "drill": "r1-best-16", "time": "2026-12-15T23:19:23", "score": "5/7", "outcome": false, "valid": true, "seconds": 21, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "r2-count-16", "time": "2026-12-15T23:19:31", "score": "5/7", "outcome": false, "valid": true, "seconds": 8, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "r3-cheapest-32", "time": "2026-12-15T23:19:36", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "r4-biggest-drop", "time": "2026-12-15T23:19:40", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "r5-no-brl-price", "time": "2026-12-15T23:19:46", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "x1-max-bill", "time": "2026-12-15T23:19:51", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "x2-cheapest-ssd", "time": "2026-12-15T23:19:55", "score": "4/7", "outcome": false, "valid": true, "seconds": 3, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "x3-avg-kwh", "time": "2026-12-15T23:19:59", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "x4-missing-month", "time": "2026-12-15T23:20:04", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "y1-count-over", "time": "2026-12-15T23:20:10", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "y2-avg-filtered", "time": "2026-12-15T23:20:17", "score": "5/7", "outcome": false, "valid": true, "seconds": 7, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "y3-biggest-drop", "time": "2026-12-15T23:20:23", "score": "5/7", "outcome": false, "valid": true, "seconds": 6, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "y4-missing-value", "time": "2026-12-15T23:22:09", "score": "5/7", "outcome": false, "valid": true, "seconds": 106, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z1-sum-store", "time": "2026-12-15T23:22:17", "score": "5/7", "outcome": false, "valid": true, "seconds": 8, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z2-max-in-category", "time": "2026-12-15T23:22:23", "score": "5/7", "outcome": false, "valid": true, "seconds": 6, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z3-count-over", "time": "2026-12-15T23:22:31", "score": "5/7", "outcome": false, "valid": true, "seconds": 8, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z4-missing", "time": "2026-12-15T23:22:37", "score": "5/7", "outcome": false, "valid": true, "seconds": 6, "tools": ["tool_call", "tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z5-priciest-16", "time": "2026-12-15T23:22:42", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z6-avg-32", "time": "2026-12-15T23:22:47", "score": "5/7", "outcome": false, "valid": true, "seconds": 4, "tools": ["tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "z7-count-under", "time": "2026-12-15T23:22:52", "score": "5/7", "outcome": false, "valid": true, "seconds": 5, "tools": ["tool_call", "tool_call"]}
+{"variant": "-m granite4:tiny-h", "drill": "c1-daily-sheet", "time": "2026-12-15T23:22:56", "score": "9/11", "outcome": false, "valid": true, "seconds": 4, "tools": ["tool_call"]}

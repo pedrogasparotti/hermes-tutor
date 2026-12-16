@@ -81,11 +81,14 @@ def main():
     ap.add_argument("--since", required=True)
     ap.add_argument("--until", default="9999")
     ap.add_argument("--details", action="store_true")
+    ap.add_argument("--variant", help="only runs whose variant contains this text, e.g. a model name")
     a = ap.parse_args()
     passes, totals = defaultdict(int), defaultdict(int)
     for f in sorted((ROOT / "exercises/runs").glob("*.json")):
         r = json.loads(f.read_text())
         if not (a.since <= r["time"] < a.until) or r.get("valid") is False:
+            continue
+        if a.variant and a.variant not in (r.get("variant") or ""):
             continue
         spec = spec_for(r["drill"])
         if spec is None:

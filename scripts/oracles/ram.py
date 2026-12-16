@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Expected answers for the RAM data drills, computed from the LIVE sheet at grading time.
 
-usage: scripts/oracles/ram.py <key>      prints {"answer_regex": [...], "facts": {...}}
+usage: scripts/oracles/ram.py <key> [--whole-sheet]   prints {"answer_regex": [...], "facts": {...}}
 
 The daily job rewrites sheet.csv, so the drills must not pin numbers: this oracle derives
 them from the same file Hermes is asked about. Prices match in any common writing
@@ -41,11 +41,40 @@ def brl(capacity: str):
     return [r for r in rows() if r["capacity_gb"] == capacity and r["price_brl"]]
 
 
+SANE_GB = {"2", "4", "8", "16", "24", "32", "48", "64", "96", "128", "256"}
+
+
+def capacity_pool(capacity: str):
+    """Rows of this capacity with an R$ price, plus rows whose capacity failed to parse (the "16GO"
+    row reads 230400): those may be this size, so they are neither required nor forbidden."""
+    return [r for r in rows() if r["price_brl"] and (r["capacity_gb"] == capacity or r["capacity_gb"] not in SANE_GB)]
+
+
+def fits(pool, wrong, extra=()):
+    """2026-12-15 M1 audit, applied to every phase: a count was right while 3 of the 5 products listed
+    cost over R$ 1.000, and a 16GB count quoted a 64GB kit's price as the top of the 16GB range.
+    Every R$ amount must be the price of a row that fits the question (or a value the question or
+    the answer itself names: threshold, average, sum), and no listed link may be a row that does not fit."""
+    keep = {r["url"] for r in pool}
+    vals = [float(r["price_brl"]) for r in pool]
+    stats = (round(sum(vals) / len(vals), 2), round(sum(vals), 2)) if vals else ()  # a correct average or sum of the rows is fine
+    out = {"answer_money_allowed": [[v, 0.0] for v in vals] + [[float(v), 0.0] for v in (*extra, *stats)]}
+    bad = [r["url"] for r in wrong if r["url"] not in keep]
+    if bad:
+        out["answer_forbid_regex"] = [url_re(bad)]
+    return out
+
+
+def other_sizes(capacity: str):
+    return [r for r in rows() if r["capacity_gb"] in SANE_GB and r["capacity_gb"] != capacity]
+
+
 def cheapest(capacity: str):
     pool = brl(capacity)
     low = min(float(r["price_brl"]) for r in pool)
     winners = [r for r in pool if float(r["price_brl"]) == low]
     return {"answer_regex": [money_re(str(low)), url_re(r["url"] for r in winners)],
+            **fits(capacity_pool(capacity), other_sizes(capacity)),
             "facts": {"price_brl": low, "products": [r["product"][:80] for r in winners],
                       "urls": [r["url"] for r in winners]}}
 
@@ -58,7 +87,8 @@ def main():
         out = cheapest("32")
     elif key == "count16":
         n = len(brl("16"))
-        out = {"answer_regex": [rf"(?<![\d.,]){n}(?!\d|[.,]\d)"], "facts": {"count": n}}
+        out = {"answer_regex": [rf"(?<![\d.,]){n}(?!\d|[.,]\d)"], **fits(capacity_pool("16"), other_sizes("16")),
+               "facts": {"count": n}}
     elif key == "drop24":
         pool = [r for r in rows() if r["price_brl"] and r["delta_24h_pct"] not in ("", "None")]
         worst = min(pool, key=lambda r: float(r["delta_24h_pct"]))
@@ -87,18 +117,27 @@ def main():
         high = max(float(r["price_brl"]) for r in pool)
         winners = [r for r in pool if float(r["price_brl"]) == high]
         out = {"answer_regex": [money_re(str(high)), url_re(r["url"] for r in winners)],
+               **fits(capacity_pool("16"), other_sizes("16")),
                "facts": {"price_brl": high, "products": [r["product"][:80] for r in winners]}}
     elif key == "avg32":
         vals = [float(r["price_brl"]) for r in brl("32")]
         avg = round(sum(vals) / len(vals), 2)
-        out = {"answer_regex": [money_re(f"{avg:.2f}")], "facts": {"avg_brl": avg, "n": len(vals)}}
+        out = {"answer_regex": [money_re(f"{avg:.2f}")],
+               **fits(capacity_pool("32"), other_sizes("32"), extra=(avg, round(sum(vals), 2))),
+               "facts": {"avg_brl": avg, "n": len(vals)}}
     elif key == "under1000":
         n = sum(1 for r in rows() if r["price_brl"] and float(r["price_brl"]) < 1000)
         units = r"\s*(?:mem[óo]rias|memories|produtos|products|itens|items|op[çc][õo]es|options|linhas|rows|kits)"
-        out = {"answer_regex": [rf"(?<![\d.,]){n}{units}"],
-               "answer_forbid_regex": [rf"(?<![\d.,])(?!{n}\b)\d+{units}"], "facts": {"count": n}}
+        fit = fits([r for r in rows() if r["price_brl"] and float(r["price_brl"]) < 1000],
+                   [r for r in rows() if not r["price_brl"] or float(r["price_brl"]) >= 1000], extra=(1000,))
+        out = {"answer_regex": [rf"(?<![\d.,]){n}{units}"], "answer_money_allowed": fit["answer_money_allowed"],
+               "answer_forbid_regex": [rf"(?<![\d.,])(?!{n}\b)\d+{units}", *fit.get("answer_forbid_regex", [])],
+               "facts": {"count": n}}
     else:
         sys.exit(f"unknown key {key!r}; keys: best16 cheapest32 count16 drop24 nemix priciest16 avg32 under1000")
+    if "--whole-sheet" in sys.argv[2:]:  # the daily post lists every size on purpose (drill c1): no fit rule
+        out.pop("answer_money_allowed", None)
+        out.pop("answer_forbid_regex", None)
     print(json.dumps(out, ensure_ascii=False))
 
 
