@@ -90,6 +90,11 @@ def main():
     # Leftover requests from earlier runs would shift ask_tutor's numbering: keep them as evidence.
     kept = ROOT / "exercises/artifacts"
     for old in sorted((ROOT / "inbox").glob("0*.md")):
+        # A request from a real chat stays where the tutor looks, and the batch output says so.
+        found = re.search(r"(?m)^origin:\s*(\S+)", old.read_text(errors="replace")[:600])
+        if found and found.group(1) not in ("oneshot", "unknown"):
+            print(f"REAL TUTOR REQUEST WAITING: {old} (from {found.group(1)}); left in the inbox")
+            continue
         kept.mkdir(parents=True, exist_ok=True)
         old.rename(kept / f"{time.strftime('%Y%m%dT%H%M%S')}-{name}-before-{old.name}")
 

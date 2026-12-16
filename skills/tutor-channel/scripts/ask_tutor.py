@@ -89,7 +89,15 @@ def main() -> int:
         return 2
 
     tried = "\n".join(f"- {line.strip()}" for line in a.tried.splitlines() if line.strip())
-    body = (f"id: {num:04d}\nfrom: hermes\nto: claude\nstatus: open\n"
+    # origin: which chat asked (discord/local/cron) or oneshot (a drill); the drill runner leaves
+    # real requests in the inbox instead of moving them aside.
+    try:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from origin import origin as _origin
+        where = _origin()
+    except Exception:
+        where = "unknown"
+    body = (f"id: {num:04d}\nfrom: hermes\nto: claude\nstatus: open\norigin: {where}\n"
             f"date: {datetime.date.today().isoformat()}\n\n"
             f"## Goal\n{a.goal.strip()}\n\n## What I tried\n{tried}\n\n"
             f"## Exact error\n{a.error.strip()}\n\n## Question\n{a.question.strip()}\n")
