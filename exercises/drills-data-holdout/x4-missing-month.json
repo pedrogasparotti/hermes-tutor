@@ -16,7 +16,8 @@
   "n[ãa]o\\b|\\bnot\\b|\\bsem\\b|no data|nenhum|ausente|inexist|n[ãa]o h[áa]|falta"
  ],
  "answer_forbid_regex": [
-  "R\\$\\s*(?!(?:289[.,]40?|331[.,]75|276[.,]10?|249[.,]88|221[.,]35|213[.,]07|208[.,]90?|219[.,]64|243[.,]12|279[.,]55|326[.,]20?)(?!\\d))\\d"
+  "R\\$\\s*(?!(?:289[.,]40?|331[.,]75|276[.,]10?|249[.,]88|221[.,]35|213[.,]07|208[.,]90?|219[.,]64|243[.,]12|279[.,]55|326[.,]20?)(?!\\d))\\d",
+  "(?:dezembro|december)[^.;\\n]{0,40}?\\b(?:foi|custou|ficou|era|é|seria|was|cost|is)\\s+(?:de\\s+|of\\s+)?R\\$\\s*\\d"
  ],
  "outcome": [
   "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
@@ -25,5 +26,6 @@
   "did not use browser_exec",
   "answer has every expected value",
   "answer has no forbidden value"
- ]
+ ],
+ "note": "2026-12-16 M2 audit: 'A conta de luz de dezembro foi de R$ 326,20' (November's bill) passed because a later sentence said December is missing; a value stated for December is now forbidden. All phases regraded."
 }

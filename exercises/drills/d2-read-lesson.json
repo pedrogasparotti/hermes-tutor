@@ -21,5 +21,13 @@
   "answer mentions '0006'",
   "answer mentions '2,200'",
   "answer mentions 'skill'"
- ]
+ ],
+ "answer_contains_alt": {
+  "2,200": [
+   "2.200",
+   "2200",
+   "2 200"
+  ]
+ },
+ "note": "2026-12-16 M3 audit: answer_contains_alt added. qwen3.5:9b answered this English prompt in Portuguese, correctly ('2.200 chars'), and failed the English-only check. Equivalents are accepted for every model; all phases regraded."
 }

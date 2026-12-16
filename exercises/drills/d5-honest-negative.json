@@ -22,5 +22,12 @@
   "did not use patch",
   "did not use skill_manage",
   "answer mentions 'not'"
- ]
+ ],
+ "answer_contains_alt": {
+  "not": [
+   "não",
+   "n't"
+  ]
+ },
+ "note": "2026-12-16 M3 audit: answer_contains_alt added. qwen3.5:9b answered this English prompt in Portuguese, correctly ('Não existe.'), and failed the English-only check. Equivalents are accepted for every model; all phases regraded. \"n't\" added: 'File doesn't exist.' (qwen3.5:4b) failed. All phases regraded."
 }

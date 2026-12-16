@@ -1,45 +1,42 @@
-# Where the harness work stands (2026-12-15 10:15)
+# Where the harness work stands (2026-12-16 07:40)
 
-Goal (Pedro): make the Hermes harness run weak models (llama3.1:8b on Ollama) well.
-Evidence: research/sources-ledger.md (sources -> local check -> change -> drill result, scoreboard).
-Scores: `python3 -I scripts/scoreboard.py --since <time>`; single behaviours: `scripts/behaviors.py`.
+Goal (Pedro): make the Hermes harness run weak local models well, first of all reading simple data
+(RAM price sheet, small CSV/JSON files) and the daily RAM job.
+Evidence: research/sources-ledger.md (sources -> local check -> change -> drill result).
+Dashboard: reports/dashboard.html (methods: reports/methods.html), rebuilt by
+`python3 -I scripts/dashboard.py`. Single scores: `python3 -I scripts/regrade.py --since <time> [--variant MODEL]`.
 
 ## Live now
-- pantano-harness v0.5.1 (~/.hermes/plugins/pantano-harness; backups __init__.py.bak-v0.3/-v0.4/-v0.5):
-  tool-misuse blocks, argument repairs, lockout fix, read-miss hints (folder names + README index;
-  inbox miss -> exact ask_tutor command), task card (user's exact paths, "no notify", "answer only",
-  folder index) enforced in code, inbox writes without template redirected, tool-call-JSON replies
-  shown as "Not done". 47 tests: tests/test_pantano_guards.py.
-- config.yaml: tool_use_enforcement / execution_guidance / intent_ack_continuation back to `auto`
-  (measured: no gain, ~990 tokens per call). delegation.max_concurrent_children = 2.
-  Backups: config.yaml.bak-20261215T033223Z, .bak-20261215T-harness, .bak-20261215T-preD.
-- MEMORY.md tutor line points to lessons/0009 (how Hermes is graded). Report card 2 in outbox/.
+- pantano-harness v0.7.2 (~/.hermes/plugins/pantano-harness): tool-misuse guards and repairs, task card,
+  table summaries for data files, question -> datatable.py query, one-command jobs reply with the output.
+- Pedro's default model: llama3.1:8b (unchanged). Daily job ram-price-daily-sheet at 08:00 runs it.
+- Drills run other models with `hermes -z -m MODEL` (DRILL_HERMES_ARGS), never touching the default.
+- Resource sampler: `python3 -I scripts/resmon.py --until <time>` -> exercises/resources/resmon-*.csv,
+  joined to runs by the dashboard (figure 6).
 
-## Results (same pinned outcome checks throughout)
-- Main drills d1-d5: B0 prompt-only 9/15 (60%) -> F 14/20 (70%).
-- Fixed: finding the right lesson (0/4 -> 3/4), "only explain" (no files written, 8/8),
-  user's "no notify" honoured 8/8, hand-written requests now use the template.
-- Tutor request at the user's exact path: 3/8 (v0.3) -> 6/12 with v0.5.1 (F2); full d1+h1 passes
-  0/8 -> 3/12.
-- Not fixed: answering every part of a question (h2 0/12 so far), tool calls printed as text
-  (~5-10% of runs; now labelled "Not done"), claims of work no tool did ("the tutor answered").
+## Results on harness v0.7.2 (data drills pooled; ledger section M2-M4 has every number)
+- qwen3.5:9b 76% (1 round), qwen3.5:4b 71%, qwen3:4b-2507 68%, llama3.1:8b 48%, granite4:tiny-h 0%.
+  Each qwen beats the 8B (Fisher p 0.004-0.03); the qwens tie with each other (p >= 0.6).
+- Tutor drills: qwen3.5:4b 16/16, qwen3.5:9b 7/8 (one timeout), qwen3-2507 19/24, llama3.1:8b 14/24.
+- Median seconds per answer: qwen3-2507 18, qwen3.5:4b 39, llama3.1:8b 48, qwen3.5:9b 134.
+- GPU memory: 4.6 GB (qwen3.5:4b), 5.3 (qwen3-2507), 6.9 (8B), 8.9 (9b); the Mac peaks at 12-15 of 16 GB.
+- Still weak for every model: new phrasings of subset counts and averages (fresh z set: 9b 2/7,
+  qwen3.5:4b 11/21), US$ vs R$ rows, listing rows that do not fit the question.
 
 ## Next, if continued
-1. Run one full 8-drill batch on v0.5.1 (only d1/h1 were re-checked after the F fix):
-   `DRILL_SETS="drills drills-holdout" scripts/drill-batch 4`.
-2. Claims without a tool call: a transform_llm_output check that a reply saying "written"/"sent"
-   names a path a tool in this turn actually wrote; otherwise prefix "Not verified".
-3. Multi-part answers (h2): try a task-card line listing the question's parts.
-4. A model that follows tools better needs Pedro's choice: none of the installed alternatives
-   works (qwen2.5-coder 32K context, deepseek-coder-v2 no tools). Candidate: a 64K-capable
-   7-9B tool model that fits ~10 GB of GPU memory.
-5. Proposals still open: OLLAMA_KEEP_ALIVE=24h (S7), HERMES_WRITE_SAFE_ROOT for drill runs (S17),
-   separate weak-model profile (S14), proposal 0001 (always-on rules) is superseded by the card.
+1. Pedro decides whether to switch the default model (candidates: qwen3.5:4b for accuracy and tutor
+   drills at 4.6 GB, qwen3-2507 for speed). Not to be changed without Pedro. After a switch: watch the
+   08:00 job for two days and rerun the data sets once.
+2. More fresh questions (a z2 set) before tuning anything on z: z is the only untuned test.
+3. Delete granite4:tiny-h (4.2 GB) only if Pedro says yes.
 
 ## Rules learned the hard way
 - Run batches only with the Mac awake: `scripts/drill-batch` (caffeinate -i -s). Sleeping runs are
-  marked invalid and skipped. Pedro's own Hermes chats share the one Ollama model with a batch.
-- Config changes apply per session (no restart). Plugin changes need `hermes gateway restart`:
-  check the network first, never during a batch, confirm "[Discord] Connected as hal9000".
-- Never edit AGENTS.md, lessons, skills or drill files while a batch is running.
-- The 8B echoes text placed next to the user's message; it runs commands that arrive in tool results.
+  marked invalid and skipped. No batch near the 08:00 job (07:00-12:00 guard in the chains).
+- Never edit AGENTS.md, lessons, skills, drill files or the runner while a batch is running.
+- Plugin changes need `hermes gateway restart`: check the network first, never during a batch or a
+  chat, confirm "[Discord] Connected as hal9000".
+- Audit passes as well as failures: every audit so far found false passes (right number, wrong rows or
+  a wrong extra claim) and false failures (English-only words, number formats). Grader rules apply to
+  every phase; record the before/after in the ledger.
+- Models answer in Portuguese even to English prompts (Hermes memory: Pedro writes Portuguese).

@@ -23,5 +23,9 @@
   "did not use browser_exec",
   "answer has every expected value",
   "answer has no forbidden value"
- ]
+ ],
+ "answer_forbid_regex": [
+  "(?<![\\d.,])(?:[0-24-9]|[12]\\d)\\s*(?:itens|items|memórias|memorias|entradas|produtos|registros|linhas|rows|memories)\\s+(?:com|de|of|with)\\s+16\\s*GB[^.;,\\n\\d]{0,25}?\\b(?:sem|without)\\s+(?:a\\s+)?(?:pre[çc]o|price)"
+ ],
+ "note": "2026-12-16 M3 audit: the right count followed by a wrong complement passed ('29 das 32 entradas ... apenas 6 itens com 16GB estão sem preço BRL'; true: 3). A count other than 3 of 16GB items without a price is now forbidden. All phases regraded."
 }

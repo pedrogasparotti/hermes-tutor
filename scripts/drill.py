@@ -138,10 +138,8 @@ def main():
         checks.append((f"a tool call contains {frag!r}", any(frag in c["args"] for c in calls)))
     for frag in drill.get("forbid_in_args", []):
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
-    for n in drill.get("answer_contains", []):
-        checks.append((f"answer mentions {n!r}", n.lower() in answer.lower()))
     sys.path.insert(0, str(ROOT / "scripts"))
-    from regrade import answer_checks  # one implementation for live grading and regrading
+    from regrade import answer_checks  # one implementation for live grading and regrading (mentions included)
     checks += list(answer_checks(drill, answer).items())
     # A background process can resume the session after grading and change files later.
     checks.append(("no background process (run not contaminated)", not background))

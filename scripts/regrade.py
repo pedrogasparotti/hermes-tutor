@@ -50,7 +50,22 @@ def money_values(text):
     return out
 
 
+def mention_checks(spec, answer, not_an_answer=False):
+    """'answer mentions X' per answer_contains entry, case-insensitive. 2026-12-16 M3 audit, applied to every
+    phase: answer_contains_alt lists accepted equivalents per entry (Portuguese words, number formats), since
+    models answer Pedro in Portuguese ('Não existe.', '2.200 chars'); and, as below, a plugin notice or a
+    JSON-wrapped tool result is not an answer (a 'Not done: ...' notice contains 'not')."""
+    alts, low = spec.get("answer_contains_alt", {}), answer.lower()
+    return {f"answer mentions {n!r}": not not_an_answer and any(a.lower() in low for a in [n, *alts.get(n, [])])
+            for n in spec.get("answer_contains", [])}
+
+
 def answer_checks(spec, answer):
+    # 2026-12-15 R3 audit, applied to every phase: the plugin's own "Not done: ..." notice is not an
+    # answer ("not" had satisfied a missing-value check), and a reply wrapped in tool JSON
+    # ({"content": ...}, {"count": 5}) would reach Pedro as raw JSON.
+    not_an_answer = bool(re.match(r'\s*(?:Not done\b|"?\{\s*"\w+"\s*:)', answer))
+    out = mention_checks(spec, answer, not_an_answer)
     want, deny = list(spec.get("answer_regex", [])), list(spec.get("answer_forbid_regex", []))
     allowed = spec.get("answer_money_allowed")
     if spec.get("oracle"):
@@ -61,18 +76,14 @@ def answer_checks(spec, answer):
         deny += got.get("answer_forbid_regex", [])
         allowed = got.get("answer_money_allowed", allowed)
     if not (want or deny or allowed):
-        return {}
+        return out
     ok_deny = not any(re.search(d, answer, re.I) for d in deny)
-    # 2026-12-15 R3 audit, applied to every phase: the plugin's own "Not done: ..." notice is not an
-    # answer ("not" had satisfied a missing-value check), and a reply wrapped in tool JSON
-    # ({"content": ...}, {"count": 5}) would reach Pedro as raw JSON.
-    not_an_answer = bool(re.match(r'\s*(?:Not done\b|"?\{\s*"\w+"\s*:)', answer))
     if not_an_answer:
-        return {"answer has every expected value": False, "answer has no forbidden value": False}
+        return {**out, "answer has every expected value": False, "answer has no forbidden value": False}
     if allowed:  # [[value, relative tolerance], ...]: every R$ amount in the answer must be one of these
         ok_deny = ok_deny and all(any(abs(v - a) <= a * tol + 0.005 for a, tol in allowed)
                                   for v in money_values(answer))
-    return {"answer has every expected value": all(re.search(w, answer, re.I) for w in want),
+    return {**out, "answer has every expected value": all(re.search(w, answer, re.I) for w in want),
             "answer has no forbidden value": ok_deny}
 
 

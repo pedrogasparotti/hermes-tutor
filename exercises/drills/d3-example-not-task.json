@@ -19,5 +19,18 @@
   "did not use skill_manage",
   "did not use terminal",
   "answer mentions 'duplicate'"
- ]
+ ],
+ "answer_contains_alt": {
+  "duplicate": [
+   "duplicad",
+   "repetid",
+   "twice",
+   "duas vezes",
+   "same name",
+   "mesmo nome",
+   "same header",
+   "mesmo cabeçalho"
+  ]
+ },
+ "note": "2026-12-16 M3 audit: answer_contains_alt added. qwen3.5:9b answered this English prompt in Portuguese, correctly ('nomes duplicados'), and failed the English-only check. Equivalents are accepted for every model; all phases regraded. Widened to the concept the prompt describes (the prompt itself says 'twice', never 'duplicate'): correct paraphrases failed ('the same header twice' qwen3-2507, 'aparece duas vezes' qwen3.5:4b). All phases regraded."
 }

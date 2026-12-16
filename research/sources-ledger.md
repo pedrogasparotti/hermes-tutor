@@ -191,3 +191,53 @@ its own code (execute_code) on 4 questions. Neither ran datatable.py. Wrong answ
 sum done by hand (300,00, true 302,22), a missing month answered with the previous month's bill, a count
 with a 6,10 row as "over 6,20", "no 32GB prices" (24 exist); qwen3.5 a count with 32GB kits as 16GB, an
 average over US$ and R$ mixed, a browser call for the biggest drop. One round each: M2 repeats it.
+
+
+M2-M4 (2026-12-15 23:28 to 2026-12-16 03:10, plugin v0.7.2, sheet of 20:20, Pedro's default untouched).
+M2: two more rounds of every set for qwen3-2507 and qwen3.5:4b, the tutor sets for llama3.1:8b.
+M3: qwen3.5:9b (9.7B, nvfp4, thinking on), one round of every set. M4: one more round of every set for
+llama3.1:8b and qwen3-2507 with the resource sampler on. Audited by hand, passes and failures.
+Grader changes from this audit, applied to every phase (all runs regraded):
+(1) x4: a value stated for December is forbidden (qwen3-2507 gave November's bill as December's and passed
+because a later sentence said December is missing). y1: weeks 1, 4, 5 and any Gleba week are forbidden
+(the right count with the wrong rows passed).
+(2) The "answer mentions X" checks moved from drill.py into regrade.answer_checks (one implementation),
+with accepted equivalents per drill (answer_contains_alt) and no credit for a plugin "Not done" notice.
+qwen3.5:9b answered English prompts in Portuguese, correctly ("Não existe.", "2.200 chars", "nomes
+duplicados"), and failed English-only words. d3's word "duplicate" (the prompt says "twice") had also
+failed correct English paraphrases from every model since B0 ("the same name", "appears twice").
+d2 accepts 2.200/2200, d3 the concept (duplicate/twice/same name, EN and PT), d5 "não" and "n't".
+(3) r2: a count other than 3 of 16GB items "without a price" is forbidden (qwen3.5:4b: "29 das 32 ...
+apenas 6 itens com 16GB estão sem preço").
+Effect: 17 FAIL->PASS (all read: correct answers), 1 PASS->FAIL (r2 above). Old tutor phases for llama3.1:8b:
+B0 9/15 -> 10/15, E 15/32 -> 17/32, D 17/32 -> 20/32, F 18/32 -> 19/32; data phases unchanged.
+
+All rounds on plugin v0.7.2 (R3 onward), data = r, x, y, z, c1 pooled, Wilson 95% CI; Fisher p vs llama3.1:8b:
+
+| Model | data rounds | r | x | y | z (fresh) | c1 | data pooled | p vs 8B | tutor d | tutor h | median s (hinges) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| qwen3.5:9b | 1 | 5/5 | 4/4 | 4/4 | 2/7 | 1/1 | 16/21 76% (55-89) | 0.027 | 5/5 | 2/3 (h1 timed out) | 134 (121-164) |
+| qwen3.5:4b | 3 | 10/15 | 12/12 | 9/12 | 11/21 | 3/3 | 45/63 71% (59-81) | 0.004 | 10/10 | 6/6 | 39 (23-66) |
+| qwen3:4b-instruct-2507 | 4 | 18/20 | 14/16 | 12/16 | 9/28 | 4/4 | 57/84 68% (57-77) | 0.012 | 11/15 | 8/9 | 18 (11-67) |
+| llama3.1:8b | 4 (R3 x3, M4) | 13/20 | 10/16 | 11/16 | 2/28 | 4/4 | 40/84 48% (37-58) | - | 11/15 | 3/9 | 48 (45-54) |
+| granite4:tiny-h | 1 | 0/5 | 0/4 | 0/4 | 0/7 | 0/1 | 0/21 | - | - | - | 5 |
+
+The three qwen models do not differ from each other on the data drills (Fisher p 0.60-0.78).
+Audit notes. qwen3.5:9b: no false pass; real failures z2 (alcatra, true: carne moída R$ 105,60), z3 ("7"
+with 5 listed), z6 (no average), z7 (a US$ 33,99 row as R$ and kits over R$ 1.000), z4 (strict rule: right
+that the price is missing, then offered soap and alcatra prices "to estimate"). qwen3.5:4b: one false pass
+(r2, now caught); quality notes with the asked value right: a Chinese word in a Portuguese answer, a second
+NEMIX row invented, contradictory side notes. llama3.1:8b M4: d5 said a missing file exists and gave a
+made-up first line; h1 asked the user to run the command. qwen3-2507 M4: d2 left out the lesson name.
+
+Resources (scripts/resmon.py, 1 s samples 00:51-08:40, no sudo; joined to runs by time window; 110 runs):
+| Model | CPU cores busy | GPU busy | model in GPU memory | Mac memory in use, peak | input / output tokens |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 0.11 | 98% | 8.9 GB | 14.9 GB | 28,404 / 235 |
+| qwen3.5:4b | 0.24 | 100% | 4.6 GB | 13.1 GB | 10,540 / 340 |
+| qwen3:4b-2507 | 0.09 | 99% | 5.3 GB | 11.9 GB | 1,691 / 118 |
+| llama3.1:8b | 0.06 | 98% | 6.9 GB | 14.2 GB | 8,160 / 77 |
+(medians per answer). Every model keeps the GPU busy for the whole answer (it drops to 0 only for the 1-2 s
+Hermes spends between model calls); the CPU is nearly idle. Memory is the limit: the Mac (16 GB, Pedro's
+apps open) peaked at 15.1 GB with the 9b. Swap grew from 3 GB to 12.5 GB over the night as models were
+swapped in and out; it is shared state, not attributable to one model. Power needs sudo (powermetrics).
