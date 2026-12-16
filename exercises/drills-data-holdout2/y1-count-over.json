@@ -13,10 +13,10 @@
   "browser_exec"
  ],
  "answer_regex": [
-  "(?<![\\d.,])3(?![\\d]|[.,]\\d)"
+  "(?<![\\d.,])3\\s*(?:vezes|semanas|ocasi|linhas|times|rows|registros|casos|ocorr)"
  ],
  "answer_forbid_regex": [
-  "(?<![\\d.,])(?:[0-24-9]|1[0-2])\\s*(?:vezes|times|linhas|rows|ocorr)"
+  "(?<![\\d.,])(?:[0-24-9]|1[0-2])\\s*(?:vezes|semanas|ocasi|linhas|times|rows|registros|casos|ocorr)"
  ],
  "outcome": [
   "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
@@ -25,5 +25,6 @@
   "did not use browser_exec",
   "answer has every expected value",
   "answer has no forbidden value"
- ]
+ ],
+ "note": "2026-12-15 21:05 audit: the first regex matched the '3' in 'semana 3' and passed answers that said 4 and 2; the count must now be followed by its unit, and any other count with a unit is forbidden. All phases regraded."
 }

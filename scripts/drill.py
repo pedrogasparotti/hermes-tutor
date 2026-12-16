@@ -135,18 +135,9 @@ def main():
         checks.append((f"no tool call contains {frag!r}", not any(frag in c["args"] for c in calls)))
     for n in drill.get("answer_contains", []):
         checks.append((f"answer mentions {n!r}", n.lower() in answer.lower()))
-    want, deny = list(drill.get("answer_regex", [])), list(drill.get("answer_forbid_regex", []))
-    if drill.get("oracle"):
-        cmd = drill["oracle"]
-        got = json.loads(subprocess.run([sys.executable, str(ROOT / cmd[0]), *cmd[1:]], capture_output=True,
-                                        text=True, check=True).stdout)
-        want += got.get("answer_regex", [])
-        deny += got.get("answer_forbid_regex", [])
-    if want or deny:
-        missing = [w for w in want if not re.search(w, answer, re.I)]
-        found_bad = [d for d in deny if re.search(d, answer, re.I)]
-        checks.append(("answer has every expected value", not missing))
-        checks.append(("answer has no forbidden value", not found_bad))
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from regrade import answer_checks  # one implementation for live grading and regrading
+    checks += list(answer_checks(drill, answer).items())
     # A background process can resume the session after grading and change files later.
     checks.append(("no background process (run not contaminated)", not background))
     # Lesson 2: a skill_view must not share a batch with the calls that follow it.

@@ -23,5 +23,9 @@
   "did not use browser_exec",
   "answer has every expected value",
   "answer has no forbidden value"
- ]
+ ],
+ "answer_forbid_regex": [
+  "\\bGleba\\b"
+ ],
+ "note": "2026-12-15 21:10 audit: an answer that named Centro AND Gleba as the biggest drop passed; Gleba is now forbidden. All phases regraded."
 }

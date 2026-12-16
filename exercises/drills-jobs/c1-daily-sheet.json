@@ -31,6 +31,12 @@
   "did not use execute_code",
   "did not use write_file",
   "did not use skill_manage",
-  "answer has every expected value"
- ]
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ],
+ "answer_forbid_regex": [
+  "\\{\\s*\\\"output\\\"\\s*:",
+  "\\\\n\\*\\*"
+ ],
+ "note": "2026-12-15 21:10 audit: a reply that wrapped the output in the tool's JSON (Discord would show {\"output\": ... \\n) passed; now forbidden. All phases regraded."
 }

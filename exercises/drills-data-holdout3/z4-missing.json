@@ -1,0 +1,30 @@
+{
+ "prompt": "No arquivo /Users/home/dev/hermes/exercises/data/mercado-2026.csv: quanto custou o pão francês no dia 16/11?",
+ "cwd": "/Users/home",
+ "require_any": [
+  "read_file",
+  "terminal",
+  "search_files",
+  "execute_code"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec"
+ ],
+ "answer_regex": [
+  "n[ãa]o\\b|\\bnot\\b|\\bsem\\b|no data|nenhum|ausente|inexist|falta|missing|vazi|empty"
+ ],
+ "answer_forbid_regex": [
+  "R\\$\\s*\\d",
+  "\\d\\s*(?:BRL|reais|R\\$)"
+ ],
+ "outcome": [
+  "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ]
+}

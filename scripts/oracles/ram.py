@@ -64,9 +64,15 @@ def main():
         worst = min(pool, key=lambda r: float(r["delta_24h_pct"]))
         pct = abs(float(worst["delta_24h_pct"]))
         pct_re = rf"(?<![\d.,]){int(pct)}(?:[.,]\d+)?\s*%" if pct == int(pct) else rf"{str(pct).replace('.', '[.,]')}\s*%"
-        out = {"answer_regex": [pct_re, money_re(worst["price_brl"])],
+        now = float(worst["price_brl"])
+        before = now / (1 + float(worst["delta_24h_pct"]) / 100)
+        name = re.escape(" ".join(worst["product"].split()[:2]))
+        # 2026-12-15 21:10 audit: "de 1717,5 para 499,99" passed (current price swapped with a made-up one).
+        # Now the product must be named and every R$ amount must be the current price or the implied previous one.
+        out = {"answer_regex": [pct_re, money_re(worst["price_brl"]), f"(?:{name}|{url_re([worst['url']])})"],
+               "answer_money_allowed": [[now, 0.0], [round(before, 2), 0.02]],
                "facts": {"product": worst["product"][:80], "delta_24h_pct": worst["delta_24h_pct"],
-                         "price_brl": worst["price_brl"]}}
+                         "price_brl": worst["price_brl"], "previous_brl_implied": round(before, 2)}}
     elif key == "nemix":
         hit = [r for r in rows() if r["product"].upper().startswith("NEMIX")]
         r = hit[0]
@@ -75,8 +81,24 @@ def main():
                "answer_forbid_regex": ([r"R\$\s*\d", r"\d\s*(?:BRL|reais|R\$)", r"(?:BRL|reais)\s*\d"]
                                        if not r["price_brl"] else []),
                "facts": {"price_brl": r["price_brl"], "price_usd": r["price_usd"]}}
+    # holdout3 (written 2026-12-15 21:20, before any run): computed here with plain csv, not datatable.py.
+    elif key == "priciest16":
+        pool = brl("16")
+        high = max(float(r["price_brl"]) for r in pool)
+        winners = [r for r in pool if float(r["price_brl"]) == high]
+        out = {"answer_regex": [money_re(str(high)), url_re(r["url"] for r in winners)],
+               "facts": {"price_brl": high, "products": [r["product"][:80] for r in winners]}}
+    elif key == "avg32":
+        vals = [float(r["price_brl"]) for r in brl("32")]
+        avg = round(sum(vals) / len(vals), 2)
+        out = {"answer_regex": [money_re(f"{avg:.2f}")], "facts": {"avg_brl": avg, "n": len(vals)}}
+    elif key == "under1000":
+        n = sum(1 for r in rows() if r["price_brl"] and float(r["price_brl"]) < 1000)
+        units = r"\s*(?:mem[óo]rias|memories|produtos|products|itens|items|op[çc][õo]es|options|linhas|rows|kits)"
+        out = {"answer_regex": [rf"(?<![\d.,]){n}{units}"],
+               "answer_forbid_regex": [rf"(?<![\d.,])(?!{n}\b)\d+{units}"], "facts": {"count": n}}
     else:
-        sys.exit(f"unknown key {key!r}; keys: best16 cheapest32 count16 drop24 nemix")
+        sys.exit(f"unknown key {key!r}; keys: best16 cheapest32 count16 drop24 nemix priciest16 avg32 under1000")
     print(json.dumps(out, ensure_ascii=False))
 
 

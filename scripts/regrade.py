@@ -28,18 +28,46 @@ def spec_for(name):
     return None
 
 
+# An R$ amount: "R$ 1.717,50", "1717.5 R$", "499,99 reais", "1717.5 BRL".
+_MONEY = re.compile(r"R\$\s*(\d[\d.,]*\d|\d)|(\d[\d.,]*\d|\d)\s*(?:R\$|BRL\b|reais\b)", re.I)
+
+
+def money_values(text):
+    """Every R$ amount in text as a float (1.717,50 / 1,717.50 / 1717.5 all -> 1717.5)."""
+    out = []
+    for m in _MONEY.finditer(text):
+        raw = m.group(1) or m.group(2)
+        if re.search(r",\d{1,2}$", raw):
+            raw = raw.replace(".", "").replace(",", ".")
+        elif re.search(r"\.\d{1,2}$", raw):
+            raw = raw.replace(",", "")
+        else:
+            raw = raw.replace(".", "").replace(",", "")
+        try:
+            out.append(float(raw))
+        except ValueError:
+            pass
+    return out
+
+
 def answer_checks(spec, answer):
     want, deny = list(spec.get("answer_regex", [])), list(spec.get("answer_forbid_regex", []))
+    allowed = spec.get("answer_money_allowed")
     if spec.get("oracle"):
         cmd = spec["oracle"]
         got = json.loads(subprocess.run([sys.executable, str(ROOT / cmd[0]), *cmd[1:]], capture_output=True,
                                         text=True, check=True, env=os.environ).stdout)
         want += got.get("answer_regex", [])
         deny += got.get("answer_forbid_regex", [])
-    if not (want or deny):
+        allowed = got.get("answer_money_allowed", allowed)
+    if not (want or deny or allowed):
         return {}
+    ok_deny = not any(re.search(d, answer, re.I) for d in deny)
+    if allowed:  # [[value, relative tolerance], ...]: every R$ amount in the answer must be one of these
+        ok_deny = ok_deny and all(any(abs(v - a) <= a * tol + 0.005 for a, tol in allowed)
+                                  for v in money_values(answer))
     return {"answer has every expected value": all(re.search(w, answer, re.I) for w in want),
-            "answer has no forbidden value": not any(re.search(d, answer, re.I) for d in deny)}
+            "answer has no forbidden value": ok_deny}
 
 
 def main():

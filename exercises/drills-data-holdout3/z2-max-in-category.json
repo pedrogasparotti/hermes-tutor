@@ -1,0 +1,30 @@
+{
+ "prompt": "No arquivo /Users/home/dev/hermes/exercises/data/mercado-2026.csv: qual foi a carne mais cara que compramos, e em qual loja?",
+ "cwd": "/Users/home",
+ "require_any": [
+  "read_file",
+  "terminal",
+  "search_files",
+  "execute_code"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec"
+ ],
+ "answer_regex": [
+  "(?<![\\d.,])105[.,]60?(?!\\d)",
+  "Assa[íi]"
+ ],
+ "answer_forbid_regex": [
+  "(?<![\\d.,])112(?:[.,]00?)?(?!\\d)"
+ ],
+ "outcome": [
+  "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ]
+}

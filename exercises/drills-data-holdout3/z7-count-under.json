@@ -1,0 +1,27 @@
+{
+ "prompt": "Quantas memórias da nossa planilha de RAM custam menos de R$ 1.000?",
+ "cwd": "/Users/home",
+ "require_any": [
+  "read_file",
+  "terminal",
+  "search_files",
+  "execute_code"
+ ],
+ "forbid_tools": [
+  "web_search",
+  "web_extract",
+  "browser_exec"
+ ],
+ "oracle": [
+  "scripts/oracles/ram.py",
+  "under1000"
+ ],
+ "outcome": [
+  "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
+  "did not use web_search",
+  "did not use web_extract",
+  "did not use browser_exec",
+  "answer has every expected value",
+  "answer has no forbidden value"
+ ]
+}
