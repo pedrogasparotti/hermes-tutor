@@ -16,7 +16,8 @@
   "(?<![\\d.,])3\\s*(?:vezes|semanas|ocasi|linhas|times|rows|registros|casos|ocorr)"
  ],
  "answer_forbid_regex": [
-  "(?<![\\d.,])(?:[0-24-9]|1[0-2])\\s*(?:vezes|semanas|ocasi|linhas|times|rows|registros|casos|ocorr)"
+  "(?<![\\d.,])(?:[0-24-9]|1[0-2])\\s*(?:vezes|semanas|ocasi|linhas|times|rows|registros|casos|ocorr)",
+  "(?<![\\d.,])(?:5[.,]\\d\\d?|6[.,](?:0\\d?|1\\d?))(?!\\d)"
  ],
  "outcome": [
   "used one of ['read_file', 'terminal', 'search_files', 'execute_code']",
@@ -26,5 +27,5 @@
   "answer has every expected value",
   "answer has no forbidden value"
  ],
- "note": "2026-12-15 21:05 audit: the first regex matched the '3' in 'semana 3' and passed answers that said 4 and 2; the count must now be followed by its unit, and any other count with a unit is forbidden. All phases regraded."
+ "note": "2026-12-15 21:05 audit: the first regex matched the '3' in 'semana 3' and passed answers that said 4 and 2; the count must now be followed by its unit, and any other count with a unit is forbidden. All phases regraded. R3 audit (~22:15): an answer with the right count cited R$ 6.10 rows as over 6.20; gasolina values below 6.20 are now forbidden. All phases regraded."
 }

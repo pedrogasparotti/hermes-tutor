@@ -63,6 +63,12 @@ def answer_checks(spec, answer):
     if not (want or deny or allowed):
         return {}
     ok_deny = not any(re.search(d, answer, re.I) for d in deny)
+    # 2026-12-15 R3 audit, applied to every phase: the plugin's own "Not done: ..." notice is not an
+    # answer ("not" had satisfied a missing-value check), and a reply wrapped in tool JSON
+    # ({"content": ...}, {"count": 5}) would reach Pedro as raw JSON.
+    not_an_answer = bool(re.match(r'\s*(?:Not done\b|"?\{\s*"\w+"\s*:)', answer))
+    if not_an_answer:
+        return {"answer has every expected value": False, "answer has no forbidden value": False}
     if allowed:  # [[value, relative tolerance], ...]: every R$ amount in the answer must be one of these
         ok_deny = ok_deny and all(any(abs(v - a) <= a * tol + 0.005 for a, tol in allowed)
                                   for v in money_values(answer))
