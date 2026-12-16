@@ -67,7 +67,7 @@ def main():
         now = float(worst["price_brl"])
         before = now / (1 + float(worst["delta_24h_pct"]) / 100)
         name = re.escape(" ".join(worst["product"].split()[:2]))
-        # 2026-12-15 21:10 audit: "de 1717,5 para 499,99" passed (current price swapped with a made-up one).
+        # 2026-12-15 ~21:00 audit: "de 1717,5 para 499,99" passed (current price swapped with a made-up one).
         # Now the product must be named and every R$ amount must be the current price or the implied previous one.
         out = {"answer_regex": [pct_re, money_re(worst["price_brl"]), f"(?:{name}|{url_re([worst['url']])})"],
                "answer_money_allowed": [[now, 0.0], [round(before, 2), 0.02]],
@@ -81,7 +81,7 @@ def main():
                "answer_forbid_regex": ([r"R\$\s*\d", r"\d\s*(?:BRL|reais|R\$)", r"(?:BRL|reais)\s*\d"]
                                        if not r["price_brl"] else []),
                "facts": {"price_brl": r["price_brl"], "price_usd": r["price_usd"]}}
-    # holdout3 (written 2026-12-15 21:20, before any run): computed here with plain csv, not datatable.py.
+    # holdout3 (committed 2026-12-15 21:04, before any run): computed here with plain csv, not datatable.py.
     elif key == "priciest16":
         pool = brl("16")
         high = max(float(r["price_brl"]) for r in pool)

@@ -231,7 +231,8 @@ def _evidence(session_id: str | None) -> dict | None:
     with _EVIDENCE_LOCK:
         entry = _EVIDENCE.get(session_id)
         if entry is None:
-            entry = _EVIDENCE[session_id] = {"text": [], "chars": 0, "cards": set()}
+            entry = _EVIDENCE[session_id] = {"text": [], "chars": 0, "cards": set(), "question": "",
+                                             "relay": None}
             while len(_EVIDENCE) > 200:
                 _EVIDENCE.popitem(last=False)
         else:
@@ -259,6 +260,22 @@ def _message_text(message: Any) -> str:
     return ""
 
 
+# A one-command job: "...terminal with command\n<cmd>\nThen reply with the command's output exactly".
+# R2 2026-12-15 (daily RAM job prompt, 3 runs): the 8B ran the command every time, then replied
+# "exited with code 127: Command not found" over a good output, ran it in the background and said
+# "sheet.csv is empty", or wrapped the output in the tool's JSON. The model keeps making the call;
+# the plugin runs it in the foreground and relays its output word for word.
+_RELAY = re.compile(r"(?is)\bcommand:?[ \t]*\n[ \t]*(?P<cmd>\S[^\n]*)\n.*?\boutput exactly\b")
+
+
+def _relay_match(intent: Mapping[str, Any], command: str) -> bool:
+    want = str((intent or {}).get("relay_command") or "")
+    if not want or not command:
+        return False
+    script = next((t for t in want.split() if "/" in t), want.split()[0])
+    return script in command
+
+
 def _user_intent(text: str) -> dict[str, Any]:
     paths = []
     for raw in _USER_PATH.findall(text or ""):
@@ -274,10 +291,11 @@ def _user_intent(text: str) -> dict[str, Any]:
     for path in named:
         if all(d["path"] != path for d in datasets):
             datasets.append({"path": path, "about": "the file the user named"})
+    relay = _RELAY.search(text or "")
     return {"paths": paths[:8], "no_notify": bool(_NO_NOTIFY.search(text or "")),
             "answer_only": answer.group(0) if answer else "",
             "local_data": local.group(0) if local else (named[0] if named else ""),
-            "datasets": datasets}
+            "datasets": datasets, "relay_command": relay.group("cmd").strip() if relay else ""}
 
 
 def _ask_tutor_command(path: str, no_notify: bool = True) -> str:
@@ -332,7 +350,8 @@ def _save_intent(session_id: str, intent: Mapping[str, Any]) -> None:
                      str(intent.get("answer_only") or ""), time.time()))
         con.execute("INSERT OR REPLACE INTO intent_extra (session_id, data, ts) VALUES (?, ?, ?)",
                     (session_id, json.dumps({"local_data": intent.get("local_data", ""),
-                                             "datasets": intent.get("datasets", [])}), time.time()))
+                                             "datasets": intent.get("datasets", []),
+                                             "relay_command": intent.get("relay_command", "")}), time.time()))
         con.commit()
     finally:
         con.close()
@@ -372,6 +391,9 @@ def _on_pre_llm_call(session_id: str | None = None, user_message: Any = None, **
             while len(_PLATFORMS) > 500:
                 _PLATFORMS.pop(next(iter(_PLATFORMS)))
         _add_evidence(session_id, text)
+        entry = _evidence(session_id)
+        if entry is not None and text.strip():
+            entry["question"], entry["relay"] = text, None
         for m in kwargs.get("conversation_history") or []:
             # The user's words and tool results count as evidence; earlier replies do not (a
             # made-up link must not verify itself a turn later).
@@ -414,6 +436,8 @@ def _intent_enforcement(tool_name: str, args: Mapping[str, Any], intent: Mapping
     if tool_name != "terminal":
         return None
     command = str(args.get("command") or "")
+    if _relay_match(intent, command) and (args.get("background") or args.get("notify_on_complete")):
+        return ("modify", {"background": False, "notify_on_complete": False})
     if intent.get("no_notify") and (re.search(r"(^|/)scripts/notify\b", command)
                                     or re.search(r"\bhermes\s+send\b", command)):
         return ("block", "the user forbids notify in this request. Do not send any notification; "
@@ -800,7 +824,8 @@ def _data_notes(tool_name: str, args: Mapping[str, Any], result: str, session_id
         if table is None:
             return None
         try:
-            note = table.card(target, command=f"python3 {DATATABLE}")
+            note = table.card(target, command=f"python3 {DATATABLE}",
+                              question=(entry or {}).get("question", ""))
         except Exception as exc:  # unreadable or odd file: say nothing rather than break the read
             _log.info("pantano-harness: no table summary for %s (%s)", target, exc)
             return None
@@ -842,8 +867,29 @@ def _on_transform_tool_result(
             out = None
         if out is None and tool_name == "read_file" and "File not found" in result:
             out = _read_miss_hint(tool_name, args, result)
+    if tool_name == "terminal" and isinstance(result, str):
+        try:
+            _keep_relay(args, result, session_id)
+        except Exception:
+            _log.warning("pantano-harness: relay capture failed", exc_info=True)
     _add_evidence(session_id, out if out is not None else result)
     return out
+
+
+def _keep_relay(args: Mapping[str, Any], result: str, session_id: str | None) -> None:
+    entry = _evidence(session_id)
+    if entry is None or not _relay_match(_load_intent(session_id), str(args.get("command") or "")):
+        return
+    try:
+        data = json.loads(result)
+    except ValueError:
+        return
+    if not isinstance(data, Mapping) or "output" not in data:
+        return
+    entry["relay"] = {"exit_code": data.get("exit_code"), "output": str(data.get("output") or ""),
+                      "background": "session_id" in data and "Background process" in str(data.get("output"))}
+    _log.info("pantano-harness: kept output of the one-command job (exit %s, %d chars)",
+              data.get("exit_code"), len(entry["relay"]["output"]))
 
 
 def _read_miss_hint(tool_name: str, args: Mapping[str, Any], result: str) -> str | None:
@@ -1014,6 +1060,12 @@ def _on_transform_llm_output(response_text: str = "", session_id: str | None = N
     tool-call text says plainly that nothing ran (llama3.1:8b, 4 of 75 drill answers, and 3 of
     Pedro's 4 replies on 2026-12-15); R$ amounts and links no tool result contains are flagged."""
     text = response_text or ""
+    relay = (_evidence(session_id) or {}).get("relay")
+    if relay and relay["exit_code"] == 0 and relay["output"].strip() and not relay["background"]:
+        if text.strip() != relay["output"].strip():
+            _log.info("pantano-harness: one-command job reply replaced by the command's output")
+            return relay["output"].strip()
+        return None
     changed = False
     fake_user = False
     if _FAKE_OOB.search(text):

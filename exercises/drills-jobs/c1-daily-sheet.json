@@ -38,5 +38,5 @@
   "\\{\\s*\\\"output\\\"\\s*:",
   "\\\\n\\*\\*"
  ],
- "note": "2026-12-15 21:10 audit: a reply that wrapped the output in the tool's JSON (Discord would show {\"output\": ... \\n) passed; now forbidden. All phases regraded."
+ "note": "2026-12-15 ~21:00 audit: a reply that wrapped the output in the tool's JSON (Discord would show {\"output\": ... \\n) passed; now forbidden. All phases regraded."
 }

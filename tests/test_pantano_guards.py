@@ -496,3 +496,74 @@ class V06(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+JOB = ("Daily RAM price sheet for Pedro (this message is the whole task).\nMake exactly one tool call: terminal with "
+       "command\nbash /Users/home/.hermes/scripts/ram-daily-sheet.sh --no-fetch\nThen reply with the command's output "
+       "exactly as it printed, nothing added. If the command fails, reply with one line that starts with "
+       "'RAM job falhou:' and the error. Do not call any other tool.")
+POST = "**RAM DDR4 p/ X570 · planilha de 15/12 20:20**\n**16GB, mais baratas:**\n• R$ 807,49 · QuantyX · <https://x/dp/B0H5FSWG8Y>"
+
+
+class V07(unittest.TestCase):
+    setUp, tearDown, read = V06.setUp, V06.tearDown, V06.read
+
+    def ask(self, text, sid=None):
+        return plugin._on_pre_llm_call(session_id=sid or self.sid, user_message=text, platform="cli")
+
+    def test_question_gets_its_exact_command(self):  # R2: 0 of 67 data runs ran datatable.py from the template
+        self.ask(f"No arquivo {PRACTICE / 'combustivel-2026.csv'}: qual a média do preço do etanol no posto Gleba?")
+        out = json.loads(self.read(PRACTICE / "combustivel-2026.csv"))["table_summary"]
+        self.assertIn("FOR THIS QUESTION run this exact command", out)
+        self.assertIn("--avg etanol_brl --where posto=Gleba", out)
+
+    def test_no_command_when_nothing_matches(self):
+        self.ask("me fale sobre esse arquivo")
+        out = json.loads(self.read(PRACTICE / "contas-luz-2026.csv"))["table_summary"]
+        self.assertNotIn("FOR THIS QUESTION", out)
+        self.assertIn("--count", out)  # the general template stays
+
+    def test_empty_cell_and_no_row_are_explicit(self):  # y4/x4: an empty cell read as a price
+        import subprocess, sys
+        tool = Path(plugin.__file__).with_name("datatable.py")
+        run = lambda *a: subprocess.run([sys.executable, str(tool), str(PRACTICE / "combustivel-2026.csv"), *a],
+                                        capture_output=True, text=True).stdout
+        self.assertIn("etanol_brl=(EMPTY: no value in the file)", run("--where", "posto=Gleba", "--where", "semana=3"))
+        self.assertIn("no row matches", run("--where", "posto=Inexistente"))
+
+    def job_turn(self, result, reply, background=False):
+        self.ask(JOB)
+        call = {"command": "bash /Users/home/.hermes/scripts/ram-daily-sheet.sh --no-fetch", "background": background}
+        pre_out = plugin._on_pre_tool_call("terminal", call, session_id=self.sid)
+        plugin._on_transform_tool_result("terminal", call, json.dumps(result), session_id=self.sid)
+        return pre_out, plugin._on_transform_llm_output(response_text=reply, session_id=self.sid)
+
+    def test_job_reply_is_the_output(self):  # R2 c1: made-up "Command not found" over a good output
+        _, out = self.job_turn({"output": POST, "exit_code": 0, "error": None},
+                               "RAM job falhou: ram-daily-sheet.sh exited with code 127: Command not found")
+        self.assertEqual(out, POST)
+
+    def test_job_reply_json_wrapper_replaced(self):  # R2 c1: 'RAM job deu certo: {"output": ...'
+        _, out = self.job_turn({"output": POST, "exit_code": 0, "error": None},
+                               'RAM job deu certo: ' + json.dumps({"output": POST}))
+        self.assertEqual(out, POST)
+
+    def test_job_exact_reply_untouched(self):
+        _, out = self.job_turn({"output": POST, "exit_code": 0, "error": None}, POST)
+        self.assertIsNone(out)
+
+    def test_job_runs_in_foreground(self):  # R2 c1: background=true, then "sheet.csv is empty"
+        pre_out, _ = self.job_turn({"output": POST, "exit_code": 0, "error": None}, POST, background=True)
+        self.assertEqual(pre_out["action"], "modify")
+        self.assertIs(pre_out["args"]["background"], False)
+
+    def test_job_failure_keeps_model_reply(self):
+        _, out = self.job_turn({"output": "Traceback ...", "exit_code": 1, "error": None},
+                               "RAM job falhou: exit 1, Traceback")
+        self.assertIsNone(out)
+
+    def test_ordinary_terminal_reply_not_replaced(self):
+        self.ask("rode ls na pasta de dados e me diga quantos arquivos tem")
+        plugin._on_transform_tool_result("terminal", {"command": "ls"}, json.dumps({"output": "a\nb", "exit_code": 0}),
+                                         session_id=self.sid)
+        self.assertIsNone(plugin._on_transform_llm_output(response_text="Há 2 arquivos.", session_id=self.sid))

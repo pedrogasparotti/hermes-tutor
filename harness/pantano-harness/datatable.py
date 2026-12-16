@@ -21,8 +21,10 @@ import argparse
 import csv
 import json
 import re
+import shlex
 import statistics
 import sys
+import unicodedata
 from pathlib import Path
 
 DATA_SUFFIXES = {".csv", ".tsv", ".json", ".jsonl"}
@@ -136,8 +138,9 @@ def extreme(rows, col, label, url, pick):
     return f"{show(best)} ({shown}{more})"
 
 
-def card(path: Path, command: str = "") -> str:
-    """Short summary of the whole table, with the exact numbers a question usually needs."""
+def card(path: Path, command: str = "", question: str = "") -> str:
+    """Short summary of the whole table, with the exact numbers a question usually needs. With the
+    user's *question*, it ends with the exact command(s) that answer it (see suggest)."""
     columns, rows = load(path)
     if not rows:
         return f"[table summary: {path} has no data rows]"
@@ -175,8 +178,7 @@ def card(path: Path, command: str = "") -> str:
         lo_word, hi_word = ("biggest drop (most negative)", "biggest rise") if _CHANGE_HINT.search(col) \
             else ("lowest", "highest")
         out.append(f"{col}: {lo_word} {low}; {hi_word} {high}; average of ALL {len(nums)} values "
-                   f"{show(round(statistics.mean(nums), 2))} (for some rows only, run the command below "
-                   f"with --avg {col} --rows A-B)")
+                   f"{show(round(statistics.mean(nums), 2))}")
     main = next((c for c in value_cols if _VALUE_HINT.search(c)), value_cols[0] if value_cols else None)
     priced = [c for c in value_cols[:4] if _VALUE_HINT.search(c)]
     for col in priced or value_cols[:4]:
@@ -218,10 +220,120 @@ def card(path: Path, command: str = "") -> str:
     example_where = f" --where {groups[0]}=VALUE" if groups else ""
     sort_col = main or (numeric[0] if numeric else columns[0])
     tool = command or f"python3 {Path(__file__).resolve()}"
-    out.append(f"Other questions (filters, averages over some rows): run {tool} {path}{example_where} "
-               f"--sort {sort_col} --top 3   (also --count, --avg COL, --rows 1-6, --desc, "
-               f"--where COL>N or COL<N)")
+    picks = suggest(columns, rows, question) if question else []
+    if picks:
+        # R2 2026-12-15: given only a template, the 8B never built a command (0 of 21 runs); given a
+        # complete command in a tool result it runs it (ask_tutor, the daily job). So: complete commands.
+        out.append("FOR THIS QUESTION run this exact command with the terminal tool, then answer from its output"
+                   " (it filters and computes over every row):")
+        out += [f"  {tool} {shlex.quote(str(path))} " + " ".join(shlex.quote(a) for a in args) for args in picks[:2]]
+    else:
+        out.append(f"Filters, counts and averages over some rows: run {tool} {path}{example_where} "
+                   f"--sort {sort_col} --top 3   (also --count, --avg COL, --rows 1-6, --desc, "
+                   f"--where COL>N or COL<N)")
     return "\n".join(out)
+
+
+# --- From a plain question to a command ---------------------------------------------------------
+_OPS = (("count", r"\bquant[oa]s\b|\bhow many\b|\bn[uú]mero de\b|\bcount\b"),
+        ("avg", r"\bm[eé]dia\b|\baverage\b|\bmean\b"),
+        ("sum", r"\bsoma\b|\bsomad|\bsum\b|\bno total\b"),
+        ("drop", r"\bqueda\b|\bcaiu\b|\bcair\b|\bdrop|\bfell\b|\bfall\b|\bbaixou\b|\bdesvaloriz"),
+        ("rise", r"\bsubiu\b|\bsubida\b|\brise\b|\brose\b|\baumento\b|\bvaloriz"),
+        ("min", r"barat|\bmenor\b|\bm[ií]nim|\blowest\b|cheapest|\bleast\b|melhor (?:deal|oferta|pre[cç]o|negocio)|best (?:deal|price)"),
+        ("max", r"\bmais car|\bcar[oa]s?\b|\bmaior\b|\bm[aá]xim|\bhighest\b|most expensive|\bpeak\b"),
+        ("lookup", r"\bquanto\b|\bhow much\b|\bqual (?:o|foi o|é o) (?:pre[cç]o|valor)\b|\bwhat (?:is|was) the (?:price|value)\b"))
+_PRICE_WORDS = r"pre[cç]o|price|custa|custou|cost|valor|value|conta|pago|paid"
+_GENERIC_PARTS = {"brl", "usd", "pct", "gb", "tb", "mb", "mhz", "r", "id", "de", "do", "da"}
+_MORE = r"(?:mais de|acima de|more than|over|above|maior que|superior a|passou de)"
+_LESS = r"(?:menos de|abaixo de|less than|under|below|menor que|inferior a)"
+_STOP = {"qual", "quais", "quanto", "quanta", "quantos", "quantas", "como", "onde", "arquivo", "dados", "nossos",
+         "nossa", "planilha", "file", "data", "which", "what", "preço", "preco", "price", "valor", "mais", "menos",
+         "memória", "memoria", "para", "with", "from", "that", "este", "esta", "essa", "esse", "teve", "foram"}
+
+
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", str(text).lower()) if unicodedata.category(c) != "Mn")
+
+
+def suggest(columns, rows, question: str) -> list:
+    """Argument lists for datatable.py that answer *question*, from words that match this table's own
+    column names and values; [] when nothing clearly matches. Deterministic and conservative."""
+    q = _fold(question)
+    label, url, numeric, groups = roles(columns, rows)
+    op = next((name for name, rx in _OPS if re.search(rx, q)), None)
+    # Value column: a column whose own name word is in the question (etanol -> etanol_brl), else the
+    # price-like column when the question talks about price.
+    def parts(c):
+        return [w for w in re.split(r"[^a-z0-9]+", _fold(c)) if w and w not in _GENERIC_PARTS]
+    named = [c for c in numeric if any(re.search(rf"\b{re.escape(w)}", q) for w in parts(c) if len(w) >= 3)]
+    named.sort(key=lambda c: c in groups)  # "semana 3" names a filter, not the value to compute
+    change_cols = [c for c in numeric if _CHANGE_HINT.search(c)]
+    price_cols = [c for c in numeric if _VALUE_HINT.search(c) and not _CHANGE_HINT.search(c)]
+    if op in ("drop", "rise"):
+        value = next((c for c in named if c in change_cols), change_cols[0] if change_cols else None)
+    else:
+        value = next((c for c in named if c not in change_cols), None)
+        if value is None and (re.search(_PRICE_WORDS, q) or op in ("min", "max")) and price_cols:
+            value = price_cols[0]
+    wheres, row_range = [], None
+    filled = {c: [r[c] for r in rows if str(r.get(c, "")).strip()] for c in columns}
+    for c in columns:
+        if c in (url,) or c == value:
+            continue
+        values = sorted({str(v).strip() for v in filled[c]}, key=len, reverse=True)
+        if not (1 <= len(values) <= 12):
+            continue
+        for v in values:
+            fv = _fold(v)
+            if c in numeric:
+                unit = next((u for u in ("gb", "tb", "mb", "mhz") if u in _fold(c)), None)
+                num = show(number(v))
+                hits = (unit and re.search(rf"(?<![\d.,]){re.escape(num)}\s*{unit}\b", q)) or \
+                       any(re.search(rf"\b{re.escape(w)}\s+{re.escape(num)}\b", q) for w in parts(c) if len(w) >= 3)
+                if hits:
+                    wheres.append(f"{c}={num}")
+                    break
+            elif len(fv) >= 3 and re.search(rf"(?<!\w){re.escape(fv)}(?!\w)", q):
+                wheres.append(f"{c}={v}")
+                break
+    target = value or (price_cols[0] if price_cols else None)
+    m = re.search(rf"{_MORE}\s*(?:r\$\s*)?(-?\d+(?:[.,]\d+)?)", q) or re.search(rf"{_LESS}\s*(?:r\$\s*)?(-?\d+(?:[.,]\d+)?)", q)
+    if m and target:
+        sign = ">" if re.match(_MORE, m.group(0)) else "<"
+        wheres.append(f"{target}{sign}{show(number(m.group(1)))}")
+    # "quantas ... têm preço": only rows that have a value.
+    if op == "count" and target and re.search(rf"\b(?:t[eê]m|tem|com|have|has|with)\s+(?:um\s+|a\s+)?(?:{_PRICE_WORDS})", q):
+        wheres.append(f"{target}!=")
+    # A range of label values in order (de janeiro a junho -> rows 1-6).
+    labels = [_fold(r.get(label, "")) for r in rows]
+    if label not in numeric and len(set(labels)) == len(labels):
+        hit_rows = [i for i, lv in enumerate(labels, 1)
+                    if len(lv) >= 3 and re.search(rf"\b{re.escape(lv)}\w*", q)]
+        if len(hit_rows) >= 2 and re.search(r"\bde\b.+\b(?:a|ate|até)\b|\bfrom\b.+\bto\b|\bentre\b|\bbetween\b", q):
+            row_range = f"{min(hit_rows)}-{max(hit_rows)}"
+    # A product named by a rare word (NEMIX): filter the label column on it.
+    if op in (None, "lookup") and label not in numeric:
+        for tok in sorted(set(re.findall(r"[a-z0-9]{4,}", q)) - _STOP, key=len, reverse=True):
+            n = sum(tok in lv for lv in labels)
+            if 1 <= n <= 3:
+                wheres = [f"{label}~{tok}"]  # the product's own name beats a category filter
+                break
+    where_args = [a for w in wheres for a in ("--where", w)] + (["--rows", row_range] if row_range else [])
+    where_cols = [re.split(r"[<>!=~]", w, maxsplit=1)[0] for w in wheres]
+    show_cols = ",".join(dict.fromkeys(c for c in (label, value, *price_cols[:1], *where_cols, *groups[:2], url) if c))
+    if op == "count":
+        return [["--count", *where_args]]
+    if op in ("avg", "sum") and value:
+        return [[f"--{op}", value, *where_args]]
+    if op in ("min", "drop") and target:
+        return [[*where_args, "--sort", value or target, "--top", "3", "--cols", show_cols]]
+    if op in ("max", "rise") and target:
+        return [[*where_args, "--sort", value or target, "--desc", "--top", "3", "--cols", show_cols]]
+    if wheres or row_range:
+        return [[*where_args, "--cols", ",".join(dict.fromkeys(
+            c for c in (label, *where_cols, *[c for c in numeric if c not in groups], url) if c))]]
+    return []
 
 
 def select(rows, wheres, row_range):
@@ -288,6 +400,9 @@ def main(argv=None) -> int:
     picked = select(rows, a.where, a.rows)
     scope = f"{len(picked)} of {len(rows)} rows" + (f" where {' and '.join(a.where)}" if a.where else "") \
         + (f" in rows {a.rows}" if a.rows else "")
+    if not picked:
+        print(f"no row matches ({scope}): the file has no such row, so that value is missing")
+        return 0
     if a.count:
         print(f"count: {len(picked)} ({scope})")
     for name in ("avg", "sum", "min", "max"):
@@ -314,12 +429,14 @@ def main(argv=None) -> int:
             if a.desc:
                 have = [p for p in have if number(p[1].get(a.sort)) is not None]
             picked = have
-        cols = a.cols.split(",") if a.cols else [c for c in (label, a.sort, url) if c]
+        # Without --sort, a filter is a lookup: show every column, so an empty cell is seen as empty.
+        cols = a.cols.split(",") if a.cols else ([c for c in (label, a.sort, url) if c] if a.sort else columns[:10])
         cols = list(dict.fromkeys(cols))
         shown = picked[: a.top] if a.top else picked[:20]
         print(f"rows ({scope}" + (f", sorted by {a.sort}{' desc' if a.desc else ''}" if a.sort else "") + "):")
         for i, r in shown:
-            print(f"  row {i}: " + " | ".join(f"{c}={r.get(c, '')}" for c in cols))
+            print(f"  row {i}: " + " | ".join(
+                f"{c}={r.get(c)}" if str(r.get(c, "")).strip() else f"{c}=(EMPTY: no value in the file)" for c in cols))
         if len(picked) > len(shown):
             print(f"  ... {len(picked) - len(shown)} more (use --top N)")
     return 0

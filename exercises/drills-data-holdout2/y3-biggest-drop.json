@@ -27,5 +27,5 @@
  "answer_forbid_regex": [
   "\\bGleba\\b"
  ],
- "note": "2026-12-15 21:10 audit: an answer that named Centro AND Gleba as the biggest drop passed; Gleba is now forbidden. All phases regraded."
+ "note": "2026-12-15 ~21:00 audit: an answer that named Centro AND Gleba as the biggest drop passed; Gleba is now forbidden. All phases regraded."
 }
