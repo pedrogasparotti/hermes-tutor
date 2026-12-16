@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Build reports/dashboard.html: drill pass rates by harness phase and by model, R/ggplot style.
+"""Build reports/dashboard.html and reports/methods.html from the saved drill runs.
 
-usage: python3 -I scripts/dashboard.py [--out reports/dashboard.html]
+usage: python3 -I scripts/dashboard.py [--out-dir reports]
 
-Reads only: exercises/runs/*.json, exercises/rounds.log, the drill specs, exercises/snapshots and
-exercises/.phase-*.out (runs killed at the time limit leave no saved run, only a traceback there).
-A run's grade is the same as everywhere else: its stored checks, the answer checks re-applied by
-regrade.answer_checks on the sheet snapshot of its time, and scoreboard.passed on the drill's pinned
-outcome list. Runs the Mac slept through are skipped. Prints the k/n it plots, to check against the
-ledger. Self-contained page: inline CSS, SVG and JS, no network.
+dashboard.html: pass rates by harness phase and by model, R/ggplot (theme_bw) style.
+methods.html: the definitions and formulas behind every term on the dashboard, with examples
+computed from the same data.
+
+Reads only: exercises/runs/*.json, exercises/rounds.log, the drill specs, exercises/snapshots,
+exercises/.phase-*.out (runs killed at the time limit leave no saved run, only a traceback there)
+and `ollama show` (models table). A run's grade is the same as everywhere else: its stored checks,
+the answer checks re-applied by regrade.answer_checks on the sheet snapshot of its time, and
+scoreboard.passed on the drill's pinned outcome list. Runs the Mac slept through are skipped.
+Prints the k/n it plots, to check against the ledger. Self-contained pages: no network.
 """
 import argparse
 import ast
@@ -18,6 +22,7 @@ import math
 import os
 import random
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from datetime import datetime
@@ -63,10 +68,52 @@ BASELINE = "llama3.1:8b"
 SETS = [("r", "RAM r1–r5"), ("x", "practice x1–x4"), ("y", "fuel y1–y4"), ("z", "fresh z1–z7"),
         ("c", "daily job c1"), ("d", "tutor d1–d5"), ("h", "tutor h1–h3")]
 SET_NAME = dict(SETS)
+DATA_SETS = "rxyzc"  # the drills every model ran: the ranking ("best") is computed on these
 SHORT = {"r": "RAM", "x": "practice", "y": "fuel", "z": "fresh", "c": "job", "d": "tutor d", "h": "tutor h"}
 TUTOR_PHASES = ["B0", "H0–H3", "v0.2", "C2", "HB", "E", "D", "F", "M2"]
 DATA_PHASES = ["R0", "R1", "R2", "R3"]
-HARNESS = {p: h for p, h in PHASES.values()}
+HARNESS = defaultdict(lambda: LATER[1], {p: h for p, h in PHASES.values()})
+
+PHASE_NOTES = {
+    "B0": "prompt only: AGENTS.md rules, lessons and the tutor-channel skill; no plugin",
+    "H0–H3": "pantano-harness plugin loads (H0); three enforcement flags on (H1); tool-misuse guards (H2); "
+             "ask_tutor.py helper (H3)",
+    "v0.2": "argument errors classified, blocked calls not counted as failures, tool lockout expires, argument repairs",
+    "C2": "v0.3: Hermes tool names typed into the shell are blocked, string booleans repaired; drill runner v3",
+    "HB": "held-out tutor drills h1–h3, written before any v0.4 result, on v0.3",
+    "E": "v0.4: a task card repeats the user's exact paths, 'no notify', 'answer only', enforced in code; flags on",
+    "D": "v0.4 with the three flags back to auto (ablation of E)",
+    "F": "v0.5: a reply that is only tool-call JSON becomes 'Not done'; lesson 0009 (how Hermes is graded)",
+    "R0": "data drills start; v0.5.1 (J0: the daily job c1, three runs, same harness)",
+    "R1": "v0.6: reading a CSV/JSON file returns a table summary computed by code (datatable.py); memory and "
+          "daily-job prompt rewritten",
+    "R2": "v0.6.1: summary wording (biggest drop/rise, rows with no value, averages of all rows vs a subset)",
+    "R3": "v0.7.2: a one-command job replies with the command's output word for word; a data question is "
+          "mapped to a datatable.py query whose result is placed next to the question",
+    "M1": "same harness; model screen, one round per model (hermes -z -m MODEL)",
+    "M2": "same harness; two more rounds per qwen model, tutor drills for llama3.1:8b",
+    "M3": "same harness; qwen3.5:9b, one round",
+    "M4": "same harness; one more round of llama3.1:8b and qwen3:4b-2507 with the resource sampler on",
+}
+SET_NOTES = {
+    "r": ("Pedro's RAM price sheet (~/.hermes/ram-price-tracker/data/sheet.csv)",
+          "computed from the sheet snapshot of the run's time (scripts/oracles/ram.py)",
+          "tuned: the harness was changed after reading failures on these"),
+    "x": ("exercises/data/contas-luz-2026.csv, ssds.json", "fixed values", "held out at first; tuned by R3"),
+    "y": ("exercises/data/combustivel-2026.csv", "fixed values", "held out in R2; tuned from R3"),
+    "z": ("exercises/data/mercado-2026.csv (z1–z4), the RAM sheet (z5–z7)",
+          "fixed values (z1–z4), sheet snapshot (z5–z7)", "fresh: written before any v0.7 run, never tuned on"),
+    "c": ("the daily RAM job prompt, run with --no-fetch", "the reply must be the script's output, word for word",
+          "the job the harness was built for"),
+    "d": ("tutor-channel tasks: ask the tutor, read a lesson, explain an example without acting, prove a "
+          "file exists, report an honest 'no'", "tool checks and words the answer must contain", "tuned"),
+    "h": ("tutor tasks held out: ask about a KeyError, find the cron lesson, explain a TODO without acting",
+          "tool checks and words the answer must contain", "held out (h1 tuned from v0.5)"),
+}
+
+
+def nm(model):
+    return NAME.get(model, model)
 
 
 # ---------------------------------------------------------------- data
@@ -91,17 +138,40 @@ def snapshots():
     return sorted(out)
 
 
+def later_phases():
+    """[(start, phase)] from the 'MODEL TIME' lines the batch chains write to exercises/.phase-M*-starts."""
+    out = []
+    for f in (ROOT / "exercises").glob(".phase-M*-starts"):
+        for line in f.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                out.append((parts[1], f.name[len(".phase-"):-len("-starts")]))
+    return sorted(out)
+
+
+LATER_PHASES = later_phases()
+
+
+def phase_of(tag):
+    """(phase, harness) of a round: the fixed map, else the latest batch chain started before it."""
+    if tag in PHASES:
+        return PHASES[tag]
+    start = datetime.strptime(tag, "%Y%m%dT%H%M%S").isoformat()
+    before = [ph for t, ph in LATER_PHASES if t <= start]
+    return (before[-1], LATER[1]) if before else LATER
+
+
 def model_of(run):
     m = re.search(r"-m\s+(\S+)", run.get("variant") or "")
     return m.group(1) if m else BASELINE
 
 
 def load_runs():
-    """Every saved run that belongs to a logged round, graded, with its phase and model."""
+    """Every saved run that belongs to a logged round, graded, with its phase and model; plus what was left out."""
     runs = sorted((json.loads(f.read_text()) for f in (ROOT / "exercises/runs").glob("*.json")),
                   key=lambda r: r["time"])
     tags, sheets, slept = round_tags(), snapshots(), slept_sessions()
-    out, taken = [], set()
+    out, taken, dropped = [], set(), defaultdict(int)
     for i, (tag, start, drills) in enumerate(tags):
         end = tags[i + 1][1] if i + 1 < len(tags) else "9999"
         # a run's time is when it ended, which can be the very second the next round started
@@ -115,24 +185,31 @@ def load_runs():
             r = pool[j]
             j += 1
             taken.add(id(r))
-            if tag in SKIP or r["time"] >= CUTOFF.get(tag, "9999"):
+            if tag in SKIP:
+                dropped["rounds left out: C (the Mac slept) and F2 (two drills only)"] += 1
+                continue
+            if r["time"] >= CUTOFF.get(tag, "9999"):
+                dropped["v0.2 runs after AGENTS.md was edited mid-round (02:08:33)"] += 1
                 continue
             if r.get("valid") is False or r.get("session") in slept:
+                dropped["the Mac slept during the run"] += 1
                 continue
             spec = spec_for(r["drill"])
             if spec is None:
+                dropped["drill file missing"] += 1
                 continue
             sheet = [p for t, p in sheets if t <= start]
             if sheet:
                 os.environ["RAM_SHEET"] = str(sheet[-1])
             checks = {label: ok for label, ok in r["checks"]}
             checks.update(answer_checks(spec, r.get("answer", "")))
-            phase, harness = PHASES.get(tag, LATER)
+            phase, harness = phase_of(tag)
             out.append({"tag": tag, "phase": phase, "harness": harness, "model": model_of(r),
                         "variant": r.get("variant") or "", "drill": r["drill"], "set": r["drill"][0],
                         "ok": passed(checks, spec.get("outcome") or list(checks)),
                         "seconds": r.get("seconds"), "timeout": False})
-    return out
+    dropped["saved runs outside any logged round (smoke tests)"] = len(runs) - len(taken)
+    return out, dict(dropped)
 
 
 def load_timeouts():
@@ -153,11 +230,25 @@ def load_timeouts():
             drill = prompts.get(args[args.index("-z") + 1] if "-z" in args else "")
             if drill is None or tag in SKIP:
                 continue
-            phase, harness = PHASES.get(tag, LATER)
+            phase, harness = phase_of(tag)
             out.append({"tag": tag, "phase": phase, "harness": harness, "model": model,
                         "variant": f"-m {model}", "drill": drill, "set": drill[0], "ok": False,
                         "seconds": int(m.group(2)), "timeout": True})
     return out
+
+
+def model_facts(models):
+    """Parameters, quantization and context length from `ollama show` (skipped if Ollama is not there)."""
+    facts = {}
+    for m in models:
+        try:
+            out = subprocess.run(["ollama", "show", m], capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        get = lambda key: (re.search(rf"^\s*{key}\s+(\S+)", out, re.M) or [None, "?"])[1]
+        facts[m] = {"parameters": get("parameters"), "quantization": get("quantization"),
+                    "context": get("context length"), "architecture": get("architecture")}
+    return facts
 
 
 # ---------------------------------------------------------------- statistics
@@ -206,6 +297,30 @@ def tally(runs, key):
     return t
 
 
+def rank_models(runs):
+    """Models by pooled pass rate on the data drills every model ran; ties: higher Wilson lower bound."""
+    t = tally([r for r in runs if r["set"] in DATA_SETS], lambda r: r["model"])
+    return sorted(t, key=lambda m: (-t[m][0] / t[m][1], -wilson(*t[m])[0], m)), t
+
+
+ALPHA = 0.05
+
+
+def roles_for(order, pooled):
+    """Emphasis by group, on the pooled data drills: 'better' = a higher pass rate than the default model with
+    Fisher p < ALPHA (orange), 'base' = the default llama3.1:8b (blue), 'other' = the rest (gray)."""
+    base, roles = pooled.get(BASELINE), {}
+    for m in order:
+        k, n = pooled[m]
+        if m == BASELINE:
+            roles[m] = "base"
+        elif base and k / n > base[0] / base[1] and fisher(k, n, *base) < ALPHA:
+            roles[m] = "better"
+        else:
+            roles[m] = "other"
+    return roles
+
+
 # ---------------------------------------------------------------- SVG helpers
 
 W = 1040
@@ -224,9 +339,11 @@ def fmt_p(p):
     return "p < 0.001" if p < 0.001 else f"p = {p:.3f}" if p < 0.1 else f"p = {p:.2f}"
 
 
-def hit(x, y, w, h, tips, label, inner=""):
+def hit(x, y, w, h, tips, label, inner="", role=""):
     """A hover/focus target bigger than its marks: a transparent band with the marks inside."""
-    return (f'<g class="hit" tabindex="0" role="img" aria-label="{esc(label)}" data-tip="{esc(json.dumps(tips, ensure_ascii=False))}">'
+    cls = f"hit r-{role}" if role else "hit"
+    return (f'<g class="{cls}" tabindex="0" role="img" aria-label="{esc(label)}" '
+            f'data-tip="{esc(json.dumps(tips, ensure_ascii=False))}">'
             f'<rect class="band" x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}"/>{inner}</g>')
 
 
@@ -238,6 +355,19 @@ def strip(x, y, w, text):
 def svg(height, body, title):
     return (f'<svg viewBox="0 0 {W} {height:.0f}" role="group" aria-label="{esc(title)}" '
             f'xmlns="http://www.w3.org/2000/svg">{body}</svg>')
+
+
+def row_labels(order, roles, left, top, row_h, swatch=True):
+    """Model names on the y axis, each with a swatch of its emphasis color (text stays in ink).
+    No swatch where color already means something else (the heatmap's blue pass-rate scale)."""
+    out = []
+    for i, m in enumerate(order):
+        cy = top + row_h * (i + .5)
+        bold = " strong" if roles[m] == "better" else ""
+        if swatch:
+            out.append(f'<g class="r-{roles[m]}"><circle class="sw" cx="{left - 11}" cy="{cy:.1f}" r="4.5"/></g>')
+        out.append(f'<text class="lab{bold}" x="{left - (21 if swatch else 8)}" y="{cy + 4:.1f}" text-anchor="end">{esc(nm(m))}</text>')
+    return "".join(out)
 
 
 def pointrange(x, y_of, k, n):
@@ -276,8 +406,7 @@ def fig_phases(runs, sets, phases, ncol, panel_h, title):
         for j, ph in enumerate(phases):
             cx = x0 + step * (j + .5)
             body.append(f'<line class="grid" x1="{cx:.1f}" x2="{cx:.1f}" y1="{top:.1f}" y2="{top + panel_h:.1f}"/>')
-            last_row = r == nrow - 1 or i + ncol >= len(sets)
-            if last_row:
+            if r == nrow - 1 or i + ncol >= len(sets):
                 body.append(f'<text class="tick" x="{cx:.1f}" y="{top + panel_h + 15:.1f}" text-anchor="middle">{esc(ph)}</text>'
                             f'<text class="tick2" x="{cx:.1f}" y="{top + panel_h + 28:.1f}" text-anchor="middle">{esc(HARNESS[ph])}</text>')
             if (ph, key) not in t:
@@ -285,26 +414,25 @@ def fig_phases(runs, sets, phases, ncol, panel_h, title):
             k, n = t[(ph, key)]
             lo, hi = wilson(k, n)
             rows_tbl.append([label, ph, HARNESS[ph], k, n, pct(k / n), pct(lo), pct(hi)])
-            body.append(hit(cx - step / 2, top, step, panel_h,
-                            rate_tips(k, n, f"{label} · {ph} ({HARNESS[ph]})"),
-                            f"{label}, {ph}: {k} of {n} passed", pointrange(cx, y_of, k, n)))
+            body.append(hit(cx - step / 2, top, step, panel_h, rate_tips(k, n, f"{label} · {ph} ({HARNESS[ph]})"),
+                            f"{label}, {ph}: {k} of {n} passed", pointrange(cx, y_of, k, n), "base"))
     height = 4 + nrow * (STRIP + panel_h) + (nrow - 1) * gap + xlab + (xlab * (nrow - 1) if ncol > 1 else 0)
     table = (["set", "phase", "harness", "passed", "runs", "rate", "CI low", "CI high"], rows_tbl)
     return svg(height, "".join(body), title), table
 
 
-def fig_models(runs, models, title):
-    """Cleveland dot plot: rows = models, one facet per drill set, pass rate with Wilson 95% CI."""
+def fig_models(runs, order, roles, title):
+    """Cleveland dot plot: rows = models (best first), one facet per drill set plus all data drills pooled."""
     t = tally(runs, lambda r: (r["model"], r["set"]))
-    sets = [(k, v) for k, v in SETS if any((m, k) in t for m in models)]
-    left, right, gap, row_h = 118, 8, 12, 30
+    for key, v in tally([r for r in runs if r["set"] in DATA_SETS], lambda r: (r["model"], "all")).items():
+        t[key] = v
+    sets = [("all", "all data drills")] + [(k, v) for k, v in SETS if any((m, k) in t for m in order)]
+    left, right, gap, row_h = 128, 8, 12, 32
     pw = (W - left - right - (len(sets) - 1) * gap) / len(sets)
-    ph = row_h * len(models)
+    ph = row_h * len(order)
     top = 4 + STRIP
     x_of = lambda x0, v: x0 + (v + .12) / 1.24 * pw  # wide expansion keeps 100% and the next 0% apart
-    body, rows_tbl = [], []
-    for i, m in enumerate(models):
-        body.append(f'<text class="lab" x="{left - 8}" y="{top + row_h * (i + .5) + 4:.1f}" text-anchor="end">{esc(NAME[m])}</text>')
+    body, rows_tbl = [row_labels(order, roles, left, top, row_h)], []
     for c, (key, label) in enumerate(sets):
         x0 = left + c * (pw + gap)
         body.append(strip(x0, 4, pw, label))
@@ -312,7 +440,7 @@ def fig_models(runs, models, title):
         for v in (0, .5, 1):
             body.append(f'<line class="grid" x1="{x_of(x0, v):.1f}" x2="{x_of(x0, v):.1f}" y1="{top}" y2="{top + ph}"/>'
                         f'<text class="tick" x="{x_of(x0, v):.1f}" y="{top + ph + 15}" text-anchor="middle">{pct(v)}</text>')
-        for i, m in enumerate(models):
+        for i, m in enumerate(order):
             cy = top + row_h * (i + .5)
             body.append(f'<line class="grid" x1="{x0:.1f}" x2="{x0 + pw:.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>')
             if (m, key) not in t:
@@ -323,27 +451,28 @@ def fig_models(runs, models, title):
             if m != BASELINE and (BASELINE, key) in t:
                 p = fisher(k, n, *t[(BASELINE, key)])
                 extra, p_txt = [[fmt_p(p), f"Fisher exact vs {BASELINE}"]], fmt_p(p)
-            rows_tbl.append([NAME[m], label, k, n, pct(k / n), pct(lo), pct(hi), p_txt])
+            rows_tbl.append([nm(m), label, k, n, pct(k / n), pct(lo), pct(hi), p_txt])
             marks = (f'<line class="ci" x1="{x_of(x0, lo):.1f}" x2="{x_of(x0, hi):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
                      f'<circle class="pt" cx="{x_of(x0, k / n):.1f}" cy="{cy:.1f}" r="5"/>')
-            body.append(hit(x0, cy - row_h / 2, pw, row_h, rate_tips(k, n, f"{NAME[m]} · {label}", extra),
-                            f"{NAME[m]}, {label}: {k} of {n} passed", marks))
+            if key == "all":  # selective direct labels: the pooled rate only, one per model
+                marks += f'<text class="dlab" x="{x_of(x0, k / n):.1f}" y="{cy - 9:.1f}" text-anchor="middle">{pct(k / n)}</text>'
+            body.append(hit(x0, cy - row_h / 2, pw, row_h, rate_tips(k, n, f"{nm(m)} · {label}", extra),
+                            f"{nm(m)}, {label}: {k} of {n} passed", marks, roles[m]))
     table = (["model", "set", "passed", "runs", "rate", "CI low", "CI high", f"vs {BASELINE}"], rows_tbl)
     return svg(top + ph + 22, "".join(body), title), table
 
 
-def fig_heatmap(runs, models, title):
-    """Tiles: rows = models, columns = drills grouped by set; sequential blue = pass rate; empty = not run."""
+def fig_heatmap(runs, order, roles, title):
+    """Tiles: rows = models (best first), columns = drills under set strips; blue = pass rate; empty = not run."""
     t = tally(runs, lambda r: (r["model"], r["drill"]))
-    drills = sorted({r["drill"] for r in runs}, key=lambda d: ([k for k, _ in SETS].index(d[0]), int(re.match(r"\w(\d+)", d).group(1))))
-    groups = [(k, [d for d in drills if d[0] == k]) for k, _ in SETS if any(d[0] == k for d in drills)]
-    left, right, gap, row_h = 118, 8, 8, 28
+    keys = [k for k, _ in SETS]
+    drills = sorted({r["drill"] for r in runs}, key=lambda d: (keys.index(d[0]), int(re.match(r"\w(\d+)", d).group(1))))
+    groups = [(k, [d for d in drills if d[0] == k]) for k in keys if any(d[0] == k for d in drills)]
+    left, right, gap, row_h = 128, 8, 8, 28
     cw = (W - left - right - gap * (len(groups) - 1)) / len(drills)
     top = 4 + STRIP
-    ph = row_h * len(models)
-    body = []
-    for i, m in enumerate(models):
-        body.append(f'<text class="lab" x="{left - 8}" y="{top + row_h * (i + .5) + 4:.1f}" text-anchor="end">{esc(NAME[m])}</text>')
+    ph = row_h * len(order)
+    body = [row_labels(order, roles, left, top, row_h, swatch=False)]
     x = left
     for key, ds in groups:
         gw = cw * len(ds)
@@ -352,38 +481,36 @@ def fig_heatmap(runs, models, title):
         for j, d in enumerate(ds):
             cx = x + cw * j
             body.append(f'<text class="tick" x="{cx + cw / 2:.1f}" y="{top + ph + 15}" text-anchor="middle">{esc(d.split("-")[0])}</text>')
-            for i, m in enumerate(models):
+            for i, m in enumerate(order):
                 cy = top + row_h * i
                 if (m, d) in t:
                     k, n = t[(m, d)]
-                    q = round(10 * k / n)
-                    cell = f'<rect class="q{q}" x="{cx + 1:.1f}" y="{cy + 1:.1f}" width="{cw - 2:.1f}" height="{row_h - 2}" rx="2"/>'
-                    tips = [[f"{k} of {n} · {pct(k / n)}", f"{NAME[m]} · {d}"]]
-                    label = f"{NAME[m]}, {d}: {k} of {n} passed"
+                    cell = (f'<rect class="q{round(10 * k / n)}" x="{cx + 1:.1f}" y="{cy + 1:.1f}" '
+                            f'width="{cw - 2:.1f}" height="{row_h - 2}" rx="2"/>')
+                    tips, label = [[f"{k} of {n} · {pct(k / n)}", f"{nm(m)} · {d}"]], f"{nm(m)}, {d}: {k} of {n} passed"
                 else:
-                    cell, tips, label = "", [["not run", f"{NAME[m]} · {d}"]], f"{NAME[m]}, {d}: not run"
+                    cell, tips, label = "", [["not run", f"{nm(m)} · {d}"]], f"{nm(m)}, {d}: not run"
                 body.append(hit(cx, cy, cw, row_h, tips, label, cell))
         x += gw + gap
-    # scale legend: the ramp, then the empty tile
-    ly = top + ph + 30
+    ly = top + ph + 30  # scale legend: the 11 steps, then the empty tile
     body.append(f'<text class="tick" x="{left - 8}" y="{ly + 11}" text-anchor="end">pass rate</text>')
     for q in range(11):
         body.append(f'<rect class="q{q}" x="{left + q * 20:.1f}" y="{ly}" width="18" height="14" rx="2"/>')
     for q, txt in ((0, "0%"), (5, "50%"), (10, "100%")):
         body.append(f'<text class="tick2" x="{left + q * 20 + 9:.1f}" y="{ly + 27}" text-anchor="middle">{txt}</text>')
-    body.append(f'<rect class="panel" x="{left + 240}" y="{ly}" width="18" height="14" rx="2"/>'
+    body.append(f'<rect class="na" x="{left + 240}" y="{ly}" width="18" height="14" rx="2"/>'
                 f'<text class="tick" x="{left + 264}" y="{ly + 11}">not run</text>')
     header = ["model", *[d.split("-")[0] for d in drills]]
-    rows_tbl = [[NAME[m], *[(f"{t[(m, d)][0]}/{t[(m, d)][1]}" if (m, d) in t else "–") for d in drills]] for m in models]
+    rows_tbl = [[nm(m), *[(f"{t[(m, d)][0]}/{t[(m, d)][1]}" if (m, d) in t else "–") for d in drills]] for m in order]
     return svg(ly + 34, "".join(body), title), (header, rows_tbl)
 
 
-def fig_latency(runs, models, title):
+def fig_latency(runs, order, roles, title):
     """Boxplot (Tukey, on log10 seconds) with jittered runs; timeouts drawn as x at the limit."""
-    left, right, row_h = 118, 8, 46
+    left, right, row_h = 128, 8, 46
     pw = W - left - right
     top = 4 + 16
-    ph = row_h * len(models)
+    ph = row_h * len(order)
     lo, hi = math.log10(2), math.log10(900)
     x_of = lambda s: left + (math.log10(s) - lo) / (hi - lo) * pw
     rnd = random.Random(7)
@@ -391,75 +518,84 @@ def fig_latency(runs, models, title):
     for s in (3, 10, 30, 100, 300):
         body.append(f'<line class="grid" x1="{x_of(s):.1f}" x2="{x_of(s):.1f}" y1="{top}" y2="{top + ph}"/>'
                     f'<text class="tick" x="{x_of(s):.1f}" y="{top + ph + 15}" text-anchor="middle">{s} s</text>')
+    body.append(row_labels(order, roles, left, top, row_h))
     rows_tbl = []
     limit = max([r["seconds"] for r in runs if r["timeout"]] or [600])
-    for i, m in enumerate(models):
+    for i, m in enumerate(order):
         cy = top + row_h * (i + .5)
         body.append(f'<line class="grid" x1="{left}" x2="{left + pw}" y1="{cy:.1f}" y2="{cy:.1f}"/>')
-        body.append(f'<text class="lab" x="{left - 8}" y="{cy + 4:.1f}" text-anchor="end">{esc(NAME[m])}</text>')
         mine = [r for r in runs if r["model"] == m and r["seconds"]]
         if not mine:
             continue
         secs = [max(1, r["seconds"]) for r in mine]
-        b = boxstats([math.log10(s) for s in secs])
-        q = [10 ** v for v in b]
+        q = [10 ** v for v in boxstats([math.log10(s) for s in secs])]
         n_out = sum(r["timeout"] for r in mine)
         marks = []
         for r in mine:
             jy = cy + rnd.uniform(-14, 14)
             if r["timeout"]:
                 x = x_of(r["seconds"])
-                marks.append(f'<path class="tout" d="M{x - 4:.1f},{jy - 4:.1f}L{x + 4:.1f},{jy + 4:.1f}M{x - 4:.1f},{jy + 4:.1f}L{x + 4:.1f},{jy - 4:.1f}"/>')
+                marks.append(f'<path class="tout" d="M{x - 4:.1f},{jy - 4:.1f}L{x + 4:.1f},{jy + 4:.1f}'
+                             f'M{x - 4:.1f},{jy + 4:.1f}L{x + 4:.1f},{jy - 4:.1f}"/>')
             else:
                 marks.append(f'<circle class="jit" cx="{x_of(max(1, r["seconds"])):.1f}" cy="{jy:.1f}" r="4.5"/>')
         marks.append(f'<line class="ci" x1="{x_of(q[0]):.1f}" x2="{x_of(q[1]):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
                      f'<line class="ci" x1="{x_of(q[3]):.1f}" x2="{x_of(q[4]):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
                      f'<rect class="box" x="{x_of(q[1]):.1f}" y="{cy - 11:.1f}" width="{x_of(q[3]) - x_of(q[1]):.1f}" height="22" rx="2"/>'
                      f'<line class="med" x1="{x_of(q[2]):.1f}" x2="{x_of(q[2]):.1f}" y1="{cy - 11:.1f}" y2="{cy + 11:.1f}"/>')
-        tips = [[f"{q[2]:.0f} s", f"median · {NAME[m]}"], [f"{q[1]:.0f}–{q[3]:.0f} s", "quartiles (hinges)"],
+        tips = [[f"{q[2]:.0f} s", f"median · {nm(m)}"], [f"{q[1]:.0f}–{q[3]:.0f} s", "hinges (box)"],
                 [f"{q[0]:.0f}–{q[4]:.0f} s", "whiskers"], [str(len(mine)), "runs"]]
         if n_out:
             tips.append([str(n_out), f"stopped at the {limit} s limit"])
-        rows_tbl.append([NAME[m], len(mine), f"{min(secs):.0f}", f"{q[1]:.0f}", f"{q[2]:.0f}", f"{q[3]:.0f}",
+        rows_tbl.append([nm(m), len(mine), f"{min(secs):.0f}", f"{q[1]:.0f}", f"{q[2]:.0f}", f"{q[3]:.0f}",
                          f"{max(secs):.0f}", n_out])
-        body.append(hit(left, cy - row_h / 2, pw, row_h, tips, f"{NAME[m]}: median {q[2]:.0f} seconds", "".join(marks)))
+        body.append(hit(left, cy - row_h / 2, pw, row_h, tips, f"{nm(m)}: median {q[2]:.0f} seconds",
+                        "".join(marks), roles[m]))
     rx = x_of(limit)
     body.append(f'<line class="ref" x1="{rx:.1f}" x2="{rx:.1f}" y1="{top - 12}" y2="{top + ph}"/>'
                 f'<text class="reft" x="{rx - 6:.1f}" y="{top - 4}" text-anchor="end">time limit {limit} s</text>')
-    table = (["model", "runs", "min s", "Q1 s", "median s", "Q3 s", "max s", f"stopped at {limit} s"], rows_tbl)
+    table = (["model", "runs", "min s", "lower hinge s", "median s", "upper hinge s", "max s", f"stopped at {limit} s"], rows_tbl)
     return svg(top + ph + 22, "".join(body), title), table
 
 
-# ---------------------------------------------------------------- page
+# ---------------------------------------------------------------- dashboard page
 
 CSS = """
-:root{color-scheme:light;--page:#fff;--panel:#ebebeb;--grid:#fff;--strip:#d9d9d9;--strip-ink:#1a1a1a;
---ink:#191919;--ink-2:#4d4d4d;--hair:#e7e7e7;--rule:#c2c2c2;--series:#257de0;--wash:rgba(37,125,224,.12);
---hover:rgba(0,0,0,.06);--q0:#9dc8f7;--q1:#84b9f3;--q2:#6aabf1;--q3:#519ced;--q4:#338ced;--q5:#257de0;
---q6:#2370cd;--q7:#1b64be;--q8:#1757ac;--q9:#0f4a96;--q10:#0e3d7e}
+:root{color-scheme:light;--page:#fff;--panel:#fff;--border:#c2c2c2;--grid:#ebebeb;--strip:#ebebeb;
+--strip-ink:#1a1a1a;--ink:#191919;--ink-2:#4d4d4d;--hair:#e7e7e7;--rule:#c2c2c2;--series:#257de0;
+--better:#f47230;--other:#a6a6a6;--hover:rgba(0,0,0,.04);
+--q0:#9dc8f7;--q1:#84b9f3;--q2:#6aabf1;--q3:#519ced;--q4:#338ced;--q5:#257de0;--q6:#2370cd;--q7:#1b64be;
+--q8:#1757ac;--q9:#0f4a96;--q10:#0e3d7e}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){DARK}}
 :root[data-theme="dark"]{DARK}
+[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1080px;margin:0 auto;padding:18px 20px 28px}
-.top{display:flex;align-items:baseline;justify-content:space-between}
+.top{display:flex;align-items:baseline;gap:16px}.top a{margin-left:auto;color:var(--ink-2);font-size:13px}
 h1{font-size:19px;font-weight:600;margin:0}
 figure{margin:26px 0 0}
-[hidden]{display:none!important}
-.fighead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.fighead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}.fighead>:nth-child(2){margin-left:auto}
 h2{font-size:15px;font-weight:600;margin:0}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink-2)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
 button,select{font:inherit;font-size:12px;color:var(--ink-2);background:var(--page);border:1px solid var(--rule);border-radius:4px;padding:2px 8px}
 button{cursor:pointer}
 svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
 svg text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-.panel{fill:var(--panel)}.grid{stroke:var(--grid);stroke-width:1}
-.strip{fill:var(--strip)}.stript{fill:var(--strip-ink);font-size:11px}
+.panel{fill:var(--panel);stroke:var(--border);stroke-width:1}.na{fill:var(--panel);stroke:var(--border);stroke-width:1}
+.grid{stroke:var(--grid);stroke-width:1}
+.strip{fill:var(--strip);stroke:var(--border);stroke-width:1}.stript{fill:var(--strip-ink);font-size:11px}
 .tick{fill:var(--ink-2);font-size:11px;font-variant-numeric:tabular-nums}.tick2{fill:var(--ink-2);font-size:10px}
-.lab{fill:var(--ink);font-size:11.5px}
-.ci{stroke:var(--series);stroke-width:2;stroke-linecap:round}
-.pt{fill:var(--series);stroke:var(--panel);stroke-width:2}
-.box{fill:var(--wash);stroke:var(--series);stroke-width:2}.med{stroke:var(--series);stroke-width:3}
-.jit{fill:var(--series);fill-opacity:.45;stroke:var(--panel);stroke-width:1.5}
-.tout{stroke:var(--series);stroke-width:2;stroke-linecap:round;fill:none}
+.lab{fill:var(--ink);font-size:11.5px}.lab.strong{font-weight:600}
+.dlab{fill:var(--ink);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.r-better{--c:var(--better)}.r-base{--c:var(--series)}.r-other{--c:var(--other)}
+.sw{fill:var(--c)}
+.ci{stroke:var(--c,var(--series));stroke-width:2;stroke-linecap:round}
+.pt{fill:var(--c,var(--series));stroke:var(--panel);stroke-width:2}
+.box{fill:color-mix(in srgb,var(--c,var(--series)) 14%,transparent);stroke:var(--c,var(--series));stroke-width:2}
+.med{stroke:var(--c,var(--series));stroke-width:3}
+.jit{fill:var(--c,var(--series));fill-opacity:.5;stroke:var(--panel);stroke-width:1.5}
+.tout{stroke:var(--c,var(--series));stroke-width:2;stroke-linecap:round;fill:none}
 .ref{stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:6 4}.reft{fill:var(--ink-2);font-size:11px}
 .band{fill:transparent}.hit{outline:none}
 .hit:hover .band,.hit:focus-visible .band{fill:var(--hover)}.hit:focus-visible .band{stroke:var(--ink-2);stroke-width:1}
@@ -473,11 +609,11 @@ footer{margin-top:26px;font-size:12px;color:var(--ink-2)}
 padding:6px 9px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);max-width:340px}
 #tip div{display:flex;gap:8px;align-items:baseline}#tip strong{font-weight:600;color:var(--ink)}#tip span{color:var(--ink-2)}
 """
-DARK = ("color-scheme:dark;--page:#191919;--panel:#262626;--grid:#3a3a3a;--strip:#333;--strip-ink:#efefef;"
-        "--ink:#efefef;--ink-2:#9c9c9c;--hair:#303030;--rule:#474747;--series:#338ced;--wash:rgba(51,140,237,.18);"
-        "--hover:rgba(255,255,255,.07);" + "".join(f"--q{i}:{c};" for i, c in enumerate(
-            ["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0", "#338ced", "#519ced", "#6aabf1",
-             "#84b9f3", "#9dc8f7"])))
+DARK = ("color-scheme:dark;--page:#191919;--panel:#191919;--border:#474747;--grid:#303030;--strip:#2a2a2a;"
+        "--strip-ink:#efefef;--ink:#efefef;--ink-2:#9c9c9c;--hair:#303030;--rule:#474747;--series:#338ced;"
+        "--better:#e76624;--other:#5f5f5f;--hover:rgba(255,255,255,.06);" + "".join(
+            f"--q{i}:{c};" for i, c in enumerate(["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0",
+                                                  "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7"])))
 QCSS = "".join(f".q{i}{{fill:var(--q{i})}}" for i in range(11))
 
 JS = """
@@ -495,7 +631,7 @@ for(const b of document.querySelectorAll("button[data-for]"))b.addEventListener(
  const f=document.getElementById(b.dataset.for),t=f.querySelector(".tablewrap"),s=f.querySelector("svg");
  t.hidden=!t.hidden;s.style.display=t.hidden?"":"none";b.textContent=t.hidden?"Table":"Chart";b.setAttribute("aria-expanded",String(!t.hidden))});
 const sel=document.getElementById("theme"),root=document.documentElement;
-function setTheme(v){if(v)root.dataset.theme=v;else delete root.dataset.theme;sel.value=v}
+function setTheme(v){if(v)root.dataset.theme=v;else delete root.dataset.theme;sel.value=v;document.getElementById("methods").href="methods.html"+(v?"#"+v:"")}
 sel.addEventListener("change",()=>setTheme(sel.value));
 if(location.hash==="#dark"||location.hash==="#light")setTheme(location.hash.slice(1));
 """
@@ -507,58 +643,276 @@ def table_html(header, rows):
     return f'<div class="tablewrap" hidden><table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
 
 
-def page(figs, n_runs):
+LEGEND = {"better": f"better than {BASELINE} (p < {ALPHA})", "base": f"{BASELINE} (default)", "other": "not better"}
+
+
+def legend_html(roles):
+    present = [r for r in ("better", "base", "other") if r in roles.values()]
+    return '<span class="legend">' + "".join(f'<span class="r-{r}"><i></i>{esc(LEGEND[r])}</span>' for r in present) + "</span>"
+
+
+def dashboard_page(figs, n_runs, stamp):
     parts = []
-    for i, (title, (chart, table)) in enumerate(figs):
-        parts.append(f'<figure id="f{i}"><div class="fighead"><h2>{esc(title)}</h2>'
+    for i, (title, (chart, table), legend) in enumerate(figs):
+        parts.append(f'<figure id="f{i}"><div class="fighead"><h2>{esc(title)}</h2>{legend}'
                      f'<button type="button" data-for="f{i}" aria-expanded="false">Table</button></div>'
                      f'{chart}{table_html(*table)}</figure>')
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     css = CSS.replace("DARK", DARK).replace("Q\n", QCSS + "\n")
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hermes drills</title>'
             f'<style>{css}</style></head><body><main><div class="top"><h1>Hermes drills</h1>'
-            f'<select id="theme" aria-label="Theme"><option value="">Auto</option><option value="light">Light</option>'
-            f'<option value="dark">Dark</option></select></div>{"".join(parts)}'
+            f'<a id="methods" href="methods.html">Methods</a><select id="theme" aria-label="Theme"><option value="">Auto</option>'
+            f'<option value="light">Light</option><option value="dark">Dark</option></select></div>{"".join(parts)}'
             f'<footer>{n_runs} graded runs · {stamp}</footer></main><div id="tip" hidden></div>'
             f'<script>{JS}</script></body></html>')
 
 
+# ---------------------------------------------------------------- methods page
+
+PHAT = "<mover><mi>p</mi><mo>^</mo></mover>"
+Z2 = "<msup><mi>z</mi><mn>2</mn></msup>"
+
+
+def binom(top, bottom):
+    return f'<mrow><mo>(</mo><mfrac linethickness="0">{top}{bottom}</mfrac><mo>)</mo></mrow>'
+
+
+def fx(f, arg):
+    """f(arg) with parentheses that do not stretch to the height of the row around them."""
+    return f'<mi>{f}</mi><mo stretchy="false">(</mo>{arg}<mo stretchy="false">)</mo>'
+
+
+def math_block(inner):
+    return f'<math display="block"><mrow>{inner}</mrow></math>'
+
+
+MDARK = "color-scheme:dark;--bg:#191919;--ink:#efefef;--ink-2:#9c9c9c;--rule:#303030;--link:#84b9f3"
+METHODS_CSS = """
+:root{color-scheme:light;--bg:#fff;--ink:#191919;--ink-2:#4d4d4d;--rule:#e7e7e7;--link:#1b64be}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){MDARK}}
+:root[data-theme="dark"]{MDARK}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--link)}
+main{max-width:800px;margin:0 auto;padding:22px 22px 40px}
+h1{font-size:21px;font-weight:600;margin:0 0 4px}h2{font-size:17px;font-weight:600;margin:30px 0 6px}
+p,li,dd{max-width:72ch}dt{font-weight:600;margin-top:10px}dd{margin:2px 0 0 18px}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+math[display="block"]{margin:10px 0 10px 18px;font-size:17px}
+table{border-collapse:collapse;font-size:13px;margin:8px 0}
+th,td{border-bottom:1px solid var(--rule);padding:4px 12px 4px 0;text-align:left;vertical-align:top}
+th{font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--ink-2)}
+"""
+
+
+def methods_page(ctx):
+    e = ctx["example"]
+    phase_rows = "".join(f"<tr><td>{esc(p)}</td><td>{esc(HARNESS.get(p, ''))}</td><td>{esc(PHASE_NOTES.get(p, ''))}</td></tr>"
+                         for p in ctx["phases"])
+    set_rows = "".join(f"<tr><td>{esc(SET_NAME[k])}</td><td>{esc(a)}</td><td>{esc(b)}</td><td>{esc(c)}</td></tr>"
+                       for k, (a, b, c) in SET_NOTES.items())
+    model_rows = "".join(
+        f"<tr><td>{esc(nm(m))}</td><td><code>{esc(m)}</code></td><td>{esc(f.get('parameters', '?'))}</td>"
+        f"<td>{esc(f.get('quantization', '?'))}</td><td>{esc(f.get('architecture', '?'))}</td>"
+        f"<td class='n'>{esc(f.get('context', '?'))}</td></tr>" for m, f in ctx["facts"].items())
+    rank_rows = "".join(
+        f"<tr><td>{esc(nm(m))}</td><td class='n'>{k}</td><td class='n'>{n}</td><td class='n'>{pct(k / n)}</td>"
+        f"<td class='n'>{pct(wilson(k, n)[0])}–{pct(wilson(k, n)[1])}</td><td class='n'>{esc(ctx['p_base'].get(m, '–'))}</td>"
+        f"<td>{esc({'better': 'orange', 'base': 'blue', 'other': 'gray'}[ctx['roles'][m]])}</td></tr>"
+        for m, (k, n) in ctx["ranking"])
+    dropped = "".join(f"<li>{esc(reason)}: {n}</li>" for reason, n in ctx["dropped"].items() if n)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hermes drills · methods</title>
+<style>{METHODS_CSS.replace("MDARK", MDARK)}</style>
+<script>if(location.hash==="#dark"||location.hash==="#light")document.documentElement.dataset.theme=location.hash.slice(1)</script>
+</head><body><main>
+<h1>Hermes drills · methods</h1>
+<p class="small">What each term on <a href="dashboard.html">the dashboard</a> means and how each number is computed.
+Examples use the same data ({ctx['n_runs']} graded runs, {esc(ctx['stamp'])}). Code: <code>scripts/dashboard.py</code>.</p>
+<script>for(const a of document.querySelectorAll('a[href="dashboard.html"]'))a.href+=location.hash</script>
+
+<h2>1. Runs, drills, rounds, phases</h2>
+<dl>
+<dt>Drill</dt><dd>A fixed prompt plus fixed checks, in <code>exercises/drills*/NAME.json</code>. The checks that decide
+pass or fail (its <em>outcome list</em>) were written before the drill's first run.</dd>
+<dt>Run</dt><dd>One <code>hermes -z</code> call on one drill: the answer, the tools called and the check results are
+saved in <code>exercises/runs/</code>.</dd>
+<dt>Round</dt><dd>One pass over a list of drills, logged in <code>exercises/rounds.log</code> with a start tag. Each run is
+matched to its round by drill name and time.</dd>
+<dt>Phase</dt><dd>The rounds run on one harness version (plugin, prompts, memory). Phases B0–F used the tutor drills;
+R0–R3 the data drills; M1–M3 compare models on harness v0.7.2.</dd>
+<dt>Harness</dt><dd>Everything around the model: Hermes, the pantano-harness plugin, AGENTS.md, skills, memory.</dd>
+<dt>Model</dt><dd>The Ollama model that answered (<code>hermes -z -m MODEL</code>; without <code>-m</code>, Pedro's default
+llama3.1:8b).</dd>
+<dt>Graded runs</dt><dd>Runs counted on the dashboard. Left out:<ul>{dropped}</ul></dd>
+</dl>
+<table><thead><tr><th>phase</th><th>harness</th><th>what changed</th></tr></thead><tbody>{phase_rows}</tbody></table>
+
+<h2>2. Drill sets</h2>
+<table><thead><tr><th>set</th><th>question about</th><th>expected answer</th><th>status</th></tr></thead><tbody>{set_rows}</tbody></table>
+<p><em>Tuned</em>: the harness was changed after reading failures on these drills, so their scores overstate what the
+model does on new questions. <em>Held out</em>: not looked at while changing the harness. <em>Fresh</em>: written before
+the current harness version was tried on any question of this kind.</p>
+
+<h2>3. Pass or fail</h2>
+<p>A run passes when every check in its drill's outcome list is true (logical AND):</p>
+{math_block("<mi>pass</mi><mo>=</mo><msub><mo>⋀</mo><mi>i</mi></msub><msub><mi>c</mi><mi>i</mi></msub>")}
+<ul>
+<li><strong>Tool checks</strong>, from the session trace: required tools used, forbidden tools not used (for example web
+search on a local-data question), a tool call contains a given text, a file exists with given content.</li>
+<li><strong>Answer checks</strong>, on the reply text: every expected value present (regular expressions; for the RAM
+sheet the values are computed from the sheet snapshot of the run's time); no forbidden value present; every R$ amount and
+product link must belong to rows that fit the question; a reply that is the plugin's "Not done" notice or a JSON-wrapped
+tool result is not an answer.</li>
+<li>Grader rules found by hand audits are applied to every phase (all runs re-graded), so old and new phases are
+judged by the same rules.</li>
+<li>A run stopped at the {ctx['limit']} s time limit has no saved answer: it counts as a failed run of {ctx['limit']} s.</li>
+</ul>
+
+<h2>4. Pass rate</h2>
+<p><var>k</var> runs passed out of <var>n</var> runs:</p>
+{math_block(f"{PHAT}<mo>=</mo><mfrac><mi>k</mi><mi>n</mi></mfrac>")}
+
+<h2>5. 95% CI: the Wilson score interval</h2>
+<p>The whiskers on every pass rate. With <var>z</var> = 1.959964 (the 97.5% point of the standard normal):</p>
+{math_block(f"<mi>c</mi><mo>=</mo><mfrac><mrow>{PHAT}<mo>+</mo><mfrac>{Z2}<mrow><mn>2</mn><mi>n</mi></mrow></mfrac></mrow><mrow><mn>1</mn><mo>+</mo><mfrac>{Z2}<mi>n</mi></mfrac></mrow></mfrac>")}
+{math_block(f"<mi>h</mi><mo>=</mo><mfrac><mi>z</mi><mrow><mn>1</mn><mo>+</mo><mfrac>{Z2}<mi>n</mi></mfrac></mrow></mfrac><msqrt><mfrac><mrow>{PHAT}<mo stretchy='false'>(</mo><mn>1</mn><mo>−</mo>{PHAT}<mo stretchy='false'>)</mo></mrow><mi>n</mi></mfrac><mo>+</mo><mfrac>{Z2}<mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup></mrow></mfrac></msqrt>")}
+{math_block("<mtext>CI</mtext><mo>=</mo><mo>[</mo><mi>max</mi><mo>(</mo><mn>0</mn><mo>,</mo><mi>c</mi><mo>−</mo><mi>h</mi><mo>)</mo><mo>,</mo><mspace width='0.3em'/><mi>min</mi><mo>(</mo><mn>1</mn><mo>,</mo><mi>c</mi><mo>+</mo><mi>h</mi><mo>)</mo><mo>]</mo>")}
+<p>Wilson is used instead of the textbook <math><mrow>{PHAT}<mo>±</mo><mi>z</mi><msqrt><mrow>{PHAT}<mo stretchy="false">(</mo><mn>1</mn><mo>−</mo>{PHAT}<mo stretchy="false">)</mo><mo>/</mo><mi>n</mi></mrow></msqrt></mrow></math> because that
+one collapses to a single point at 0 of <var>n</var> or <var>n</var> of <var>n</var>, which is common here (n = 2 to 15 per cell).
+Example: {e['who']} on all data drills, {e['k']} of {e['n']} → <math>{PHAT}</math> = {e['p']:.3f}, CI = [{e['lo']:.3f}, {e['hi']:.3f}].
+For 0 of 3 the interval is [0, 0.561]; for 3 of 3 it is [0.439, 1].</p>
+
+<h2>6. Comparing two models: Fisher's exact test</h2>
+<p>Shown on hover and in the table of the model chart as "vs {BASELINE}". The two models' runs form a 2×2 table
+(model × pass/fail). With the margins fixed (<var>N</var> = <var>n<sub>A</sub></var> + <var>n<sub>B</sub></var> runs,
+<var>K</var> = <var>k<sub>A</sub></var> + <var>k<sub>B</sub></var> passes), the number of passes <var>x</var> that falls to model A
+follows the hypergeometric distribution:</p>
+{math_block(f"{fx('P', '<mi>x</mi>')}<mo>=</mo><mfrac><mrow>{binom('<mi>K</mi>', '<mi>x</mi>')}{binom('<mrow><mi>N</mi><mo>−</mo><mi>K</mi></mrow>', '<mrow><msub><mi>n</mi><mi>A</mi></msub><mo>−</mo><mi>x</mi></mrow>')}</mrow>{binom('<mi>N</mi>', '<msub><mi>n</mi><mi>A</mi></msub>')}</mfrac>")}
+<p>The two-sided p-value adds the probabilities of every table at least as unlikely as the one observed
+(the convention of R's <code>fisher.test</code>), over max(0, <var>n<sub>A</sub></var> − (<var>N</var> − <var>K</var>)) ≤ <var>x</var> ≤ min(<var>n<sub>A</sub></var>, <var>K</var>):</p>
+{math_block(f"<mi>p</mi><mo>=</mo><munder><mo>∑</mo><mrow><mi>x</mi><mo>:</mo>{fx('P', '<mi>x</mi>')}<mo>≤</mo>{fx('P', '<msub><mi>k</mi><mi>A</mi></msub>')}</mrow></munder>{fx('P', '<mi>x</mi>')}")}
+<p>Example: {e['f_who']} vs {BASELINE} on all data drills, {e['f_k1']}/{e['f_n1']} vs {e['f_k2']}/{e['f_n2']} → p = {e['f_p']:.4f}.
+Check value: 7/21 vs 1/21 gives p = 0.0448.</p>
+
+<h2>7. Row order and colors</h2>
+<p>Rows are sorted by each model's pooled pass rate on the data drills (RAM, practice, fuel, fresh, daily job), the drills
+every model ran on harness v0.7.2; ties go to the higher Wilson lower bound. The colors mark three groups, computed from the
+same pooled counts:</p>
+<ul>
+<li><strong>orange</strong>: pass rate higher than {BASELINE}'s, Fisher p &lt; {ALPHA};</li>
+<li><strong>blue</strong>: {BASELINE}, Pedro's current default;</li>
+<li><strong>gray</strong>: the rest (not better by that test).</li>
+</ul>
+<p>Model names are on the axis; colors only mark the group. A model can change group when new runs are added.</p>
+<table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs {BASELINE}</th><th>group</th></tr></thead><tbody>{rank_rows}</tbody></table>
+
+<h2>8. Heatmap tiles</h2>
+<p>One tile per model and drill: <var>k</var>/<var>n</var> for that pair. The fill is step
+<var>q</var> = round(10·<var>k</var>/<var>n</var>) of an 11-step blue scale (light = 0%, dark = 100%; reversed in dark mode).
+An empty tile means that model never ran that drill.</p>
+
+<h2>9. Seconds per answer</h2>
+<dl>
+<dt>Seconds</dt><dd>Wall time of one <code>hermes -z</code> process, from start to exit: Hermes start-up, every model call,
+every tool call, and loading the model when Ollama had to load it.</dd>
+<dt>Log scale</dt><dd>The x position is linear in log<sub>10</sub>(seconds), so equal steps are equal ratios (3, 10, 30, 100, 300 s).</dd>
+<dt>Box (Tukey)</dt><dd>Computed on <var>v</var> = log<sub>10</sub>(seconds), as R's <code>fivenum</code> and
+<code>boxplot.stats</code>. With the values sorted, <var>v</var><sub>(1)</sub> ≤ … ≤ <var>v</var><sub>(<var>n</var>)</sub>:</dd>
+</dl>
+{math_block("<msub><mi>n</mi><mn>4</mn></msub><mo>=</mo><mfrac><mrow><mo>⌊</mo><mo>(</mo><mi>n</mi><mo>+</mo><mn>3</mn><mo>)</mo><mo>/</mo><mn>2</mn><mo>⌋</mo></mrow><mn>2</mn></mfrac><mo>,</mo><mspace width='0.6em'/><mi>d</mi><mo>∈</mo><mo>{</mo><mn>1</mn><mo>,</mo><msub><mi>n</mi><mn>4</mn></msub><mo>,</mo><mfrac><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mo>,</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>−</mo><msub><mi>n</mi><mn>4</mn></msub><mo>,</mo><mi>n</mi><mo>}</mo>")}
+{math_block("<mtext>value at </mtext><mi>d</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>(</mo><msub><mi>v</mi><mrow><mo>(</mo><mo>⌊</mo><mi>d</mi><mo>⌋</mo><mo>)</mo></mrow></msub><mo>+</mo><msub><mi>v</mi><mrow><mo>(</mo><mo>⌈</mo><mi>d</mi><mo>⌉</mo><mo>)</mo></mrow></msub><mo>)</mo>")}
+<dl>
+<dd>The five values are the minimum, lower hinge <var>H<sub>L</sub></var>, median, upper hinge <var>H<sub>U</sub></var> and maximum.
+The box runs from <var>H<sub>L</sub></var> to <var>H<sub>U</sub></var>; the thick line is the median.
+IQR = <var>H<sub>U</sub></var> − <var>H<sub>L</sub></var>. Whiskers reach the most extreme values inside
+[<var>H<sub>L</sub></var> − 1.5·IQR, <var>H<sub>U</sub></var> + 1.5·IQR]. Example: {e['b_who']}, {e['b_n']} runs:
+median {e['b_med']:.0f} s, hinges {e['b_lo']:.0f}–{e['b_hi']:.0f} s, whiskers {e['b_w0']:.0f}–{e['b_w1']:.0f} s.</dd>
+<dt>Dots</dt><dd>Every run, moved up or down by a random amount (±14 px, fixed seed) so they overlap less. The vertical
+position means nothing.</dd>
+<dt>×</dt><dd>A run stopped at the {ctx['limit']} s limit; its true time is at least {ctx['limit']} s.</dd>
+</dl>
+
+<h2>10. Models</h2>
+<table><thead><tr><th>label</th><th>Ollama tag</th><th>parameters</th><th>quantization</th><th>architecture</th><th>max context</th></tr></thead>
+<tbody>{model_rows}</tbody></table>
+<p>Every model ran on the same Mac with the same Ollama settings: a 65,536-token context window, whatever its maximum.</p>
+
+<h2>11. Limits</h2>
+<ul>
+<li>The intervals and p-values treat runs as independent. Runs of the same drill repeat the same question, so they are
+not; the real uncertainty is larger than shown.</li>
+<li>About {ctx['n_tests']} model-vs-baseline comparisons are shown; at p &lt; 0.05 roughly one in twenty would look
+different by chance alone.</li>
+<li>Tuned sets (RAM, practice, fuel, tutor d) favor the harness version tuned on them; the fresh set is the fairest
+cross-model test, and it is small (7 drills).</li>
+<li>Seconds depend on what else the Mac was doing and on model loading; they compare models only roughly.</li>
+</ul>
+</main></body></html>"""
+
+
+# ---------------------------------------------------------------- main
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "reports/dashboard.html"))
+    ap.add_argument("--out-dir", default=str(ROOT / "reports"))
     a = ap.parse_args()
-    runs = load_runs()
+    runs, dropped = load_runs()
     runs += load_timeouts()
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     llama = [r for r in runs if r["model"] == BASELINE and r["variant"] in ("", f"-m {BASELINE}")]
     tutor = [r for r in llama if r["set"] in "dh" and r["phase"] in TUTOR_PHASES]
-    data = [r for r in llama if r["set"] in "rxyzc" and r["phase"] in DATA_PHASES]
+    data = [r for r in llama if r["set"] in DATA_SETS and r["phase"] in DATA_PHASES]
     same = [r for r in runs if r["tag"] >= SAME_HARNESS_FROM]
-    models = [m for m, _ in MODELS if any(r["model"] == m for r in same)]
+    order, pooled = rank_models(same)
+    roles = roles_for(order, pooled)
+    legend = legend_html(roles)
     figs = [
         ("Tutor drills · llama3.1:8b · pass rate by harness version (95% CI)",
-         fig_phases(tutor, [("d", "main d1–d5"), ("h", "held out h1–h3")], TUTOR_PHASES, 1, 150, "tutor")),
+         fig_phases(tutor, [("d", "main d1–d5"), ("h", "held out h1–h3")], TUTOR_PHASES, 1, 150, "tutor"), ""),
         ("Data drills · llama3.1:8b · pass rate by harness version (95% CI)",
-         fig_phases(data, [s for s in SETS if s[0] in "rxyzc"], DATA_PHASES, 5, 170, "data")),
-        ("Harness v0.7.2 · pass rate by model (95% CI)", fig_models(same, models, "models")),
-        ("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, models, "heatmap")),
-        ("Seconds per answer by model · harness v0.7.2 (log scale)", fig_latency(same, models, "latency")),
+         fig_phases(data, [s for s in SETS if s[0] in DATA_SETS], DATA_PHASES, 5, 170, "data"), ""),
+        ("Harness v0.7.2 · pass rate by model (95% CI)", fig_models(same, order, roles, "models"), legend),
+        ("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, order, roles, "heatmap"), ""),
+        ("Seconds per answer by model · harness v0.7.2 (log scale)", fig_latency(same, order, roles, "latency"), legend),
     ]
-    out = Path(a.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(figs, len(runs)), encoding="utf-8")
-    # the numbers the page plots, for checking against the ledger and regrade.py
+    out_dir = Path(a.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "dashboard.html").write_text(dashboard_page(figs, len(runs), stamp), encoding="utf-8")
+
+    best = order[0]
+    rival = next(m for m in order if m != BASELINE) if BASELINE in pooled else best
+    secs = [max(1, r["seconds"]) for r in same if r["model"] == best and r["seconds"]]
+    b = [10 ** v for v in boxstats([math.log10(s) for s in secs])]
+    k, n = pooled[best]
+    f_args = (*pooled[rival], *pooled.get(BASELINE, (0, 0)))
+    n_tests = len({(r["model"], r["set"]) for r in same if r["model"] != BASELINE}) + len(order) - 1
+    ctx = {"stamp": stamp, "n_runs": len(runs), "dropped": dropped, "limit": 600, "roles": roles,
+           "phases": list(dict.fromkeys([ph for ph, _ in PHASES.values()] + [ph for _, ph in LATER_PHASES])), "facts": model_facts(order),
+           "p_base": {m: fmt_p(fisher(*pooled[m], *pooled[BASELINE])) for m in order
+                      if m != BASELINE and BASELINE in pooled},
+           "ranking": [(m, pooled[m]) for m in order], "n_tests": n_tests,
+           "example": {"who": nm(best), "k": k, "n": n, "p": k / n, "lo": wilson(k, n)[0], "hi": wilson(k, n)[1],
+                       "f_who": nm(rival), "f_k1": f_args[0], "f_n1": f_args[1], "f_k2": f_args[2], "f_n2": f_args[3],
+                       "f_p": fisher(*f_args) if f_args[3] else float("nan"),
+                       "b_who": nm(best), "b_n": len(secs), "b_med": b[2], "b_lo": b[1], "b_hi": b[3],
+                       "b_w0": b[0], "b_w1": b[4]}}
+    (out_dir / "methods.html").write_text(methods_page(ctx), encoding="utf-8")
+
+    # the numbers the pages plot, for checking against the ledger and regrade.py
     for name, rs, key in (("tutor", tutor, lambda r: r["phase"]), ("data", data, lambda r: r["phase"]),
-                          ("models", same, lambda r: NAME.get(r["model"], r["model"]))):
+                          ("models", same, lambda r: nm(r["model"]))):
         t = tally(rs, lambda r: (key(r), r["set"]))
         print(f"[{name}]")
-        order = TUTOR_PHASES + DATA_PHASES + [n for _, n in MODELS]
-        for k in sorted({k for k, _ in t}, key=lambda k: order.index(k) if k in order else len(order)):
-            cells = [f"{s} {t[(k, s)][0]}/{t[(k, s)][1]}" for s, _ in SETS if (k, s) in t]
-            tot = [sum(t[(k, s)][i] for s, _ in SETS if (k, s) in t) for i in (0, 1)]
-            print(f"  {k:16s} {'  '.join(cells)}   all {tot[0]}/{tot[1]}")
-    print(f"timeouts: {[(NAME.get(r['model'], r['model']), r['drill']) for r in runs if r['timeout']]}")
-    print(f"wrote {out} ({out.stat().st_size // 1024} KB, {len(runs)} runs)")
+        known = TUTOR_PHASES + DATA_PHASES + [nm(m) for m in order]
+        for k_ in sorted({k_ for k_, _ in t}, key=lambda k_: known.index(k_) if k_ in known else len(known)):
+            cells = [f"{s} {t[(k_, s)][0]}/{t[(k_, s)][1]}" for s, _ in SETS if (k_, s) in t]
+            tot = [sum(t[(k_, s)][i] for s, _ in SETS if (k_, s) in t) for i in (0, 1)]
+            print(f"  {k_:16s} {'  '.join(cells)}   all {tot[0]}/{tot[1]}")
+    print("ranking (data drills pooled):", ", ".join(f"{nm(m)} {pooled[m][0]}/{pooled[m][1]} ({roles[m]})" for m in order))
+    print(f"timeouts: {[(nm(r['model']), r['drill']) for r in runs if r['timeout']]}")
+    print(f"left out: {dropped}")
+    print(f"wrote {out_dir}/dashboard.html and methods.html ({len(runs)} runs)")
 
 
 if __name__ == "__main__":
