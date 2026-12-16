@@ -61,6 +61,9 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | H11 | daily cron job ram-price-daily-sheet: 13.6K-char "build a repo" skill removed; one-command prompt (terminal: bash ~/.hermes/scripts/ram-daily-sheet.sh, reply with its output). The model stays in the loop (Pedro: "the model should at least try to run the scripts"); fetch, sheet and arithmetic are in the script | brief §5.4 (self-contained prompts, pre-run scripts for data collection) | live 19:57; job drill c1: 2/3 before H9 (J0), 2/3 after (R1). First real cron run 2026-12-16 08:00 |
 | H12 | pantano-harness v0.6.1 / datatable: change columns say "biggest drop/rise"; rows with no price listed (with the other currency); counts as "N rows (of these, M have a value)"; averages marked "of ALL rows" with the subset command; --where comparisons (COL>N); varied label column + second id for repeated labels | R1 failures (r2, r4, r5 training; x3 seen) | live 20:21; R2 below, with fresh holdout2 written before any run on it |
 
+| H13 | daily post dates stale prices: each line shows when its price was last seen when the latest fetch missed it (history.db), drops listed only for products seen in that fetch, header "Quedas (produtos vistos nesta coleta...)" | accuracy check 2026-12-15: 12 of 58 R$ prices stale, oldest 18/11; "-69% in 24h" spanned weeks | installed 20:22 in ~/.hermes/scripts; output checked by hand |
+| H14 | pantano-harness v0.7.0-v0.7.2: (a) one-command jobs: the command runs in the foreground and the final reply is its output word for word (the model still has to make the call); (b) data questions: the plugin maps the question to a datatable.py query (words that match the table's own columns and values) and puts the query's output first in the read_file result; empty cells printed "(EMPTY: no value in the file)", "no row matches" printed; (c) echoed datatable commands and calls to made-up hyphenated tools marked "Not done" | brief §5.5 (deterministic work in tools/plugins); R2: c1 0/3 (model ran the script 3/3, then made up "Command not found", ran it in the background and said "sheet is empty", or wrapped the output in JSON); 0 of 67 data runs ran datatable.py | (a) smoke c1 pass (reply replaced by the real output). (b) placement tried on tuned drills y2/r3: command at the end of the summary -> averaged by hand (3.94, true 3.96); first read blocked with the command -> command echoed as the answer (2/2); query output first -> 2/2 correct. Live 21:12 (v0.7.2) |
+
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
 All phases re-scored with the same pinned outcome lists (2026-12-15 02:20). n per drill is 3-4:
@@ -121,6 +124,7 @@ x1 accepts "feb" (a correct English answer failed), r5 rejects a US$ price label
 |---|---|---|---|---|---|---|
 | R0 | v0.5.1 (19:27-19:52) | 2/27 | 2/15 | 0/12 | 14 of 27 runs | 2/3 (J0) |
 | R1 | v0.6 + H10 + H11 (19:56-20:18) | 13/27 | 6/15 | 7/12 | 0 of 30 | 2/3 |
+| R2 | v0.6.1 (20:21-20:57) | 12/27 | 4/15 | 8/12 | 0 of 42 | 0/3 |
 
 R1 per drill: r1 best 16GB 3/3 (was 0/3), r2 count 0/3, r3 cheapest 32GB 3/3 (0/3), r4 biggest drop 0/3,
 r5 no R$ price 0/3, x1 max 3/3 (0/3), x2 cheapest 1TB with link 3/3 (0/3), x3 Jan-Jun average 0/3,
@@ -134,4 +138,14 @@ in that fetch and keep an older price with no date (oldest 18/11, incl. the "-69
 the cheapest 32GB from 02/12). Amazon refused automated page reads (503), so prices could not be checked
 against live pages. The daily post now dates those prices; the sheet itself has no last-seen column
 (proposal for Pedro: add one in ram_price_tracker cli.py sheet). Scraper bug: "16GO" parsed as 230400 GB.
+
+R2 (v0.6.1, sheet of 20:20; audited, 16 grader passes -> 13 real): r1 3/3, r2 0/3, r3 0/3, r4 1/3, r5 0/3,
+x1 3/3, x2 3/3, x3 0/3, x4 2/3; fresh holdout2 y1-y4 1/12 (y3 1/3); c1 0/3. v0.6.1's wording changes to the
+summary did not move the score (12/27 vs 13/27) and did not generalize (1/12 on fresh questions).
+Grader fixes from this audit, applied to every phase: r4 must name the product and every R$ amount must be
+the current price or the implied previous one ("de 1717,5 para 499,99" had passed); y3 forbids Gleba (an
+answer naming two stations passed); c1 forbids the tool's JSON wrapper; y1 counts need their unit ("semana 3"
+had matched). Shared grading code: scripts/regrade.py answer_checks (drill.py imports it).
+After R2 the y set is tuned (the v0.7 question matcher was tried on its questions); holdout3 z1-z7 was
+committed (18763fc, 21:04) before any v0.7 run on it.
 
