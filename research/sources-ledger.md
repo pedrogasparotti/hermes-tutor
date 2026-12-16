@@ -165,3 +165,29 @@ product next to the right price (z5, 0/3) or replied with raw JSON (z7, 2/3). Co
 real on Pedro's own fixed questions (best 16GB, cheapest 32GB, daily job) and do not generalize to new
 phrasings with this model; a keyword matcher is not "interpreting data".
 
+
+M1 (model screen, 22:16-23:23, one round of r, x, y, z and c1 per model, plugin v0.7.2, sheet of 20:20,
+Pedro's default untouched: drills run `hermes -z -m <model>`). Audited by hand, passes AND failures.
+Grader changes from this audit, applied to every phase (commit 26cf897):
+(1) RAM oracle "fits the question": every R$ amount must be the price of a row that fits (or the
+threshold, a correct average or sum) and no listed link may be a row that does not fit. Caught: z7 count
+right with 3 of 5 listed products over R$ 1.000 (qwen3-2507; also the 8B in R3), r2 quoting a 64GB kit's
+R$ 8.999,99 as the top of the 16GB range (qwen3-2507), R0's r2 giving the all-rows average as the 16GB
+average, qwen3.5's z5 inventing a R$ 131 gap (true 134,52). The daily post c1 is exempt (--whole-sheet).
+(2) y3: Gleba forbidden only in the sentence that names the drop; the bare word had failed two correct
+answers (a data table row; "a gasolina mais barata ... Gleba", true). Effect on old rounds: R0 r 2->1,
+R3 y 7->8 and z 2->1; others unchanged.
+
+| Model (one round) | r /5 | x /4 | y /4 | z /7 (fresh) | c1 | total /21 | time per run |
+|---|---|---|---|---|---|---|---|
+| llama3.1:8b (R3, mean of 3 rounds) | 3.3 | 2.3 | 2.7 | 0.3 | 1 | 9.7 | ~50 s |
+| qwen3.5:4b | 3 | 4 | 4 | 3 (z2 timed out at 600 s) | 1 | 15 | ~2.4 min, up to 430 s |
+| qwen3:4b-instruct-2507 | 4 | 3 | 3 | 3 | 1 | 14 | ~45 s |
+| granite4:tiny-h | 0 | 0 | 0 | 0 | 0 | 0 | ~6 s |
+
+granite4:tiny-h never made a valid tool call (it called the tool_search bridge without its arguments,
+then gave up). Both qwen models answered from the plugin's answer data (read_file); qwen3.5 also wrote
+its own code (execute_code) on 4 questions. Neither ran datatable.py. Wrong answers left: qwen3-2507 a
+sum done by hand (300,00, true 302,22), a missing month answered with the previous month's bill, a count
+with a 6,10 row as "over 6,20", "no 32GB prices" (24 exist); qwen3.5 a count with 32GB kits as 16GB, an
+average over US$ and R$ mixed, a browser call for the biggest drop. One round each: M2 repeats it.
