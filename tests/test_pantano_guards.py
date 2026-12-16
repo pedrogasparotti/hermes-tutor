@@ -514,13 +514,15 @@ class V07(unittest.TestCase):
     def test_question_gets_its_exact_command(self):  # R2: 0 of 67 data runs ran datatable.py from the template
         self.ask(f"No arquivo {PRACTICE / 'combustivel-2026.csv'}: qual a média do preço do etanol no posto Gleba?")
         out = json.loads(self.read(PRACTICE / "combustivel-2026.csv"))["table_summary"]
-        self.assertIn("FOR THIS QUESTION run this exact command", out)
-        self.assertIn("--avg etanol_brl --where posto=Gleba", out)
+        second = out.splitlines()[1]
+        self.assertTrue(second.startswith("ANSWER DATA FOR THIS QUESTION"), second)
+        self.assertIn("--avg etanol_brl --where posto=Gleba", second)
+        self.assertIn("avg etanol_brl: 3.96 over 5 values", out.splitlines()[2])
 
     def test_no_command_when_nothing_matches(self):
         self.ask("me fale sobre esse arquivo")
         out = json.loads(self.read(PRACTICE / "contas-luz-2026.csv"))["table_summary"]
-        self.assertNotIn("FOR THIS QUESTION", out)
+        self.assertNotIn("ANSWER DATA", out)
         self.assertIn("--count", out)  # the general template stays
 
     def test_empty_cell_and_no_row_are_explicit(self):  # y4/x4: an empty cell read as a price
@@ -567,3 +569,14 @@ class V07(unittest.TestCase):
         plugin._on_transform_tool_result("terminal", {"command": "ls"}, json.dumps({"output": "a\nb", "exit_code": 0}),
                                          session_id=self.sid)
         self.assertIsNone(plugin._on_transform_llm_output(response_text="Há 2 arquivos.", session_id=self.sid))
+
+    def test_echoed_data_command_is_not_an_answer(self):  # v0.7 smoke y2 21:10
+        out = plugin._on_transform_llm_output(
+            response_text="python3 /Users/home/.hermes/plugins/pantano-harness/datatable.py /x/combustivel-2026.csv --avg etanol_brl",
+            session_id=self.sid)
+        self.assertTrue(out.startswith("Not done"))
+
+    def test_call_to_made_up_hyphenated_tool_caught(self):  # v0.7 smoke r3 21:11
+        leak = '{"name": "pantano-harness", "parameters": {"command": "python3 datatable.py sheet.csv --top 3"}}'
+        out = plugin._on_transform_llm_output(response_text=leak, session_id=self.sid)
+        self.assertTrue(out.startswith("Not done"), out)

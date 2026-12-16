@@ -222,16 +222,38 @@ def card(path: Path, command: str = "", question: str = "") -> str:
     tool = command or f"python3 {Path(__file__).resolve()}"
     picks = suggest(columns, rows, question) if question else []
     if picks:
-        # R2 2026-12-15: given only a template, the 8B never built a command (0 of 21 runs); given a
-        # complete command in a tool result it runs it (ask_tutor, the daily job). So: complete commands.
-        out.append("FOR THIS QUESTION run this exact command with the terminal tool, then answer from its output"
-                   " (it filters and computes over every row):")
-        out += [f"  {tool} {shlex.quote(str(path))} " + " ".join(shlex.quote(a) for a in args) for args in picks[:2]]
+        # 2026-12-15: the 8B never ran datatable.py itself: 0 of 67 runs with the template (R1, R2), and
+        # it echoed the exact command as its answer when given it at the end of this summary or in a
+        # blocked call (v0.7 smokes). So the query runs here and its output comes first.
+        command = f"{tool} {shlex.quote(str(path))} " + " ".join(shlex.quote(a) for a in picks[0])
+        out[1:1] = ([f"ANSWER DATA FOR THIS QUESTION (computed by code over every row; command: {command}):"]
+                    + ["  " + line for line in run_query(path, picks[0]).splitlines()]
+                    + ["Answer the user from the ANSWER DATA above. The rest is the whole table:"])
+        out.append(f"Other questions: run {tool} {path} with --where/--sort/--count/--avg (see --help).")
     else:
         out.append(f"Filters, counts and averages over some rows: run {tool} {path}{example_where} "
                    f"--sort {sort_col} --top 3   (also --count, --avg COL, --rows 1-6, --desc, "
                    f"--where COL>N or COL<N)")
     return "\n".join(out)
+
+
+def run_query(path: Path, args) -> str:
+    """Output of `datatable.py path *args`, run in this process."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main([str(path), *args])
+    return buf.getvalue().strip()
+
+
+def command_for(path: Path, question: str, tool: str):
+    """The exact datatable.py command that answers *question* on *path*, or None."""
+    columns, rows = load(path)
+    picks = suggest(columns, rows, question) if question else []
+    if not picks:
+        return None
+    return f"{tool} {shlex.quote(str(path))} " + " ".join(shlex.quote(a) for a in picks[0])
 
 
 # --- From a plain question to a command ---------------------------------------------------------

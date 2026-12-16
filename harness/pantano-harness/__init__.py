@@ -412,7 +412,8 @@ def _on_pre_llm_call(session_id: str | None = None, user_message: Any = None, **
     return None
 
 
-def _intent_enforcement(tool_name: str, args: Mapping[str, Any], intent: Mapping[str, Any]):
+def _intent_enforcement(tool_name: str, args: Mapping[str, Any], intent: Mapping[str, Any],
+                        session_id: str | None = None):
     """('block', message) or ('modify', {key: value}) when the user's own words decide the call."""
     intent = intent or {}
     if intent.get("local_data") and tool_name in _WEB_TOOLS:
@@ -678,7 +679,7 @@ def _on_pre_tool_call(
 
     repair = _arg_repairs(tool_name, args)
     args = {**args, **repair}
-    decided = _intent_enforcement(tool_name, args, _load_intent(session_id))
+    decided = _intent_enforcement(tool_name, args, _load_intent(session_id), session_id)
     if decided and decided[0] == "block":
         _log.info("pantano-harness intent block %s in %s", tool_name, session_id)
         return {"action": "block", "message": f"pantano-harness blocked {tool_name}: {decided[1]}"}
@@ -937,7 +938,7 @@ def _read_miss_hint(tool_name: str, args: Mapping[str, Any], result: str) -> str
 
 
 # A tool call written as text: JSON or Python quotes ({'name': 'x', 'arguments': {...}}).
-_CALL_START = re.compile(r"""\[?\s*\{\s*["']name["']\s*:\s*["']([A-Za-z_][\w.]*)["']\s*,\s*["'](?:parameters|arguments)["']\s*:""")
+_CALL_START = re.compile(r"""\[?\s*\{\s*["']name["']\s*:\s*["']([A-Za-z_][\w.\-]*)["']\s*,\s*["'](?:parameters|arguments)["']\s*:""")
 # Discord 14:27 and cron 2026-12-14: the 8B wrote a message "from the user" in Hermes's own
 # out-of-band format, inside its reply. Real out-of-band messages never come from the model.
 _FAKE_OOB = re.compile(r"\[OUT-OF-BAND USER MESSAGE[^\]\n]*\](.*?)(?:\[/OUT-OF-BAND USER MESSAGE\]|\n\s*\n|\Z)", re.S)
@@ -1072,6 +1073,10 @@ def _on_transform_llm_output(response_text: str = "", session_id: str | None = N
         text = _FAKE_OOB.sub("", text).strip()
         fake_user = changed = True
         _log.info("pantano-harness: removed a made-up out-of-band user message from the reply")
+    # v0.7 smoke 21:10: the reply was only the datatable.py command, as text.
+    if re.fullmatch(r"\s*`{0,3}\w*\s*python3?\s+\S*datatable\.py\b[^\n]*\s*`{0,3}\s*", text):
+        return ("Not done: I wrote the data command as text instead of running it, so nothing was "
+                "computed. Please ask me again.")
     prose, names = _split_leak(text)
     if names:
         _log.info("pantano-harness: reply was tool-call text (%s), marked as not done", ", ".join(names))
