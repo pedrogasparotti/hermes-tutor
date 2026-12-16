@@ -263,3 +263,8 @@ Literature digest: research/harness-literature.md (41 works; venues checked in D
 OpenReview, the ACL Anthology and the ICLR proceedings; the 2026 harness-optimization papers are preprints and
 marked so). Working log: ~/dev/research/sessions/agent-harness-improvement.md. LinkedIn draft (EN + PT-BR):
 posts/linkedin-harness-research.md; every project number in it is in this ledger.
+
+Daily job reference (resmon, 1 s samples): the 16 Dec 08:00 run, the last on llama3.1:8b, took 151 s.
+During it the GPU was 99% busy (median), model memory on the GPU was 7.7 GB (max 8.4), and Mac memory
+peaked at 14.7 GB of 16. Idle just before it: 0% GPU, 0.5 GB GPU memory, 9.2 GB in use. The first runs on
+qwen3.5:4b (17-18 Dec) compare against this; the drills predict about 4.6 GB of GPU memory.
