@@ -66,7 +66,8 @@ SAME_HARNESS_FROM = "20261215T211521"  # R3 and later: the model comparison
 MODELS = [("llama3.1:8b", "llama3.1:8b"), ("qwen3:4b-instruct-2507-q4_K_M", "qwen3:4b-2507"),
           ("qwen3.5:4b", "qwen3.5:4b"), ("qwen3.5:9b", "qwen3.5:9b"), ("granite4:tiny-h", "granite4:tiny-h")]
 NAME = dict(MODELS)
-BASELINE = "llama3.1:8b"
+BASELINE = "llama3.1:8b"  # the reference of every comparison: Hermes's default until 2026-12-16
+DEFAULTS = [("0000", "llama3.1:8b"), ("2026-12-16T08:03", "qwen3.5:4b")]  # (from, model): Hermes's model.default
 SETS = [("r", "RAM r1–r5"), ("x", "practice x1–x4"), ("y", "fuel y1–y4"), ("z", "fresh z1–z7"),
         ("c", "daily job c1"), ("d", "tutor d1–d5"), ("h", "tutor h1–h3")]
 SET_NAME = dict(SETS)
@@ -163,9 +164,38 @@ def phase_of(tag):
     return (before[-1], LATER[1]) if before else LATER
 
 
-def model_of(run):
+def default_at(when):
+    """Hermes's default model at an ISO time (what a run without -m used)."""
+    return [m for t, m in DEFAULTS if t <= when][-1]
+
+
+def current_default():
+    """model.default in ~/.hermes/config.yaml, to mark it in the row labels (None if unreadable)."""
+    try:
+        text = (Path.home() / ".hermes/config.yaml").read_text()
+    except OSError:
+        return None
+    m = re.search(r'^model:[ \t]*\n(?:[ \t]*(?:#.*)?\n)*[ \t]+default:[ \t]*"?([^"\n#]+?)"?[ \t]*(?:#.*)?$', text, re.M)
+    return m.group(1).strip() if m else None
+
+
+def session_models(ids):
+    """{session id: model} from Hermes's state.db, read-only: the model that actually answered."""
+    db = Path.home() / ".hermes/state.db"
+    if not ids or not db.exists():
+        return {}
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        q = f"select id, model from sessions where id in ({','.join('?' * len(ids))})"
+        return {i: m for i, m in con.execute(q, sorted(ids)) if m}
+    finally:
+        con.close()
+
+
+def model_of(run, smodels):
+    """The session's recorded model; else -m from the variant; else the default model at the run's time."""
     m = re.search(r"-m\s+(\S+)", run.get("variant") or "")
-    return m.group(1) if m else BASELINE
+    return smodels.get(run.get("session")) or (m.group(1) if m else default_at(run["time"]))
 
 
 def load_runs():
@@ -173,6 +203,7 @@ def load_runs():
     runs = sorted((json.loads(f.read_text()) for f in (ROOT / "exercises/runs").glob("*.json")),
                   key=lambda r: r["time"])
     tags, sheets, slept = round_tags(), snapshots(), slept_sessions()
+    smodels = session_models({r["session"] for r in runs if r.get("session")})
     out, taken, dropped = [], set(), defaultdict(int)
     for i, (tag, start, drills) in enumerate(tags):
         end = tags[i + 1][1] if i + 1 < len(tags) else "9999"
@@ -206,7 +237,7 @@ def load_runs():
             checks = {label: ok for label, ok in r["checks"]}
             checks.update(answer_checks(spec, r.get("answer", "")))
             phase, harness = phase_of(tag)
-            out.append({"tag": tag, "phase": phase, "harness": harness, "model": model_of(r),
+            out.append({"tag": tag, "phase": phase, "harness": harness, "model": model_of(r, smodels),
                         "variant": r.get("variant") or "", "drill": r["drill"], "set": r["drill"][0],
                         "ok": passed(checks, spec.get("outcome") or list(checks)),
                         "seconds": r.get("seconds"), "timeout": False, "time": r["time"], "session": r.get("session")})
@@ -228,7 +259,8 @@ def load_timeouts():
             if not m or tag is None:
                 continue
             args = ast.literal_eval(m.group(1))
-            model = args[args.index("-m") + 1] if "-m" in args else BASELINE
+            model = args[args.index("-m") + 1] if "-m" in args else default_at(
+                datetime.strptime(tag, "%Y%m%dT%H%M%S").isoformat())
             drill = prompts.get(args[args.index("-z") + 1] if "-z" in args else "")
             if drill is None or tag in SKIP:
                 continue
@@ -372,17 +404,14 @@ ALPHA = 0.05
 
 
 def roles_for(order, pooled):
-    """Emphasis by group, on the pooled data drills: 'better' = a higher pass rate than the default model with
-    Fisher p < ALPHA (orange), 'base' = the default llama3.1:8b (blue), 'other' = the rest (gray)."""
+    """Group of each model against the baseline, on the pooled data drills (Fisher two-sided p < ALPHA):
+    'better' green, 'base' blue (llama3.1:8b), 'worse' red, 'other' gray (no clear difference)."""
     base, roles = pooled.get(BASELINE), {}
     for m in order:
         k, n = pooled[m]
-        if m == BASELINE:
-            roles[m] = "base"
-        elif base and k / n > base[0] / base[1] and fisher(k, n, *base) < ALPHA:
-            roles[m] = "better"
-        else:
-            roles[m] = "other"
+        clear = base and fisher(k, n, *base) < ALPHA
+        roles[m] = ("base" if m == BASELINE else "better" if clear and k / n > base[0] / base[1]
+                    else "worse" if clear and k / n < base[0] / base[1] else "other")
     return roles
 
 
@@ -422,16 +451,34 @@ def svg(height, body, title):
             f'xmlns="http://www.w3.org/2000/svg">{body}</svg>')
 
 
+def marker(cx, cy, role, r=5.0, cls="pt"):
+    """Point shape by group, the second cue next to color (red and green look alike to many readers):
+    better a triangle up, worse a triangle down, baseline and no-difference a circle; same area as the circle."""
+    if role not in ("better", "worse"):
+        return f'<circle class="{cls}" cx="{cx:.1f}" cy="{cy:.1f}" r="{r}"/>'
+    s = 2.7 * r
+    h = s * math.sqrt(3) / 2
+    sign = -1 if role == "better" else 1
+    pts = [(cx, cy + sign * 2 * h / 3), (cx - s / 2, cy - sign * h / 3), (cx + s / 2, cy - sign * h / 3)]
+    return f'<path class="{cls}" d="M{"L".join(f"{x:.1f},{y:.1f}" for x, y in pts)}Z"/>'
+
+
+DEFAULT_NOW = current_default()
+
+
 def row_labels(order, roles, left, top, row_h, swatch=True):
-    """Model names on the y axis, each with a swatch of its emphasis color (text stays in ink).
-    No swatch where color already means something else (the heatmap's blue pass-rate scale)."""
+    """Model names on the y axis, each with a swatch in its group's color and shape (text stays in ink);
+    '· default' marks Hermes's current default model. No swatch where color already means something
+    else (the heatmap's blue pass-rate scale)."""
     out = []
     for i, m in enumerate(order):
         cy = top + row_h * (i + .5)
         bold = " strong" if roles[m] == "better" else ""
         if swatch:
-            out.append(f'<g class="r-{roles[m]}"><circle class="sw" cx="{left - 11}" cy="{cy:.1f}" r="4.5"/></g>')
-        out.append(f'<text class="lab{bold}" x="{left - (21 if swatch else 8)}" y="{cy + 4:.1f}" text-anchor="end">{esc(nm(m))}</text>')
+            out.append(f'<g class="r-{roles[m]}">{marker(left - 11, cy, roles[m], 4.5, "sw")}</g>')
+        tag = '<tspan class="deflt"> · default</tspan>' if m == DEFAULT_NOW else ""
+        out.append(f'<text class="lab{bold}" x="{left - (21 if swatch else 8)}" y="{cy + 4:.1f}" '
+                   f'text-anchor="end">{esc(nm(m))}{tag}</text>')
     return "".join(out)
 
 
@@ -492,7 +539,7 @@ def fig_models(runs, order, roles, title):
     for key, v in tally([r for r in runs if r["set"] in DATA_SETS], lambda r: (r["model"], "all")).items():
         t[key] = v
     sets = [("all", "all data drills")] + [(k, v) for k, v in SETS if any((m, k) in t for m in order)]
-    left, right, gap, row_h = 128, 8, 12, 32
+    left, right, gap, row_h = 158, 8, 12, 32
     pw = (W - left - right - (len(sets) - 1) * gap) / len(sets)
     ph = row_h * len(order)
     top = 4 + STRIP
@@ -518,7 +565,7 @@ def fig_models(runs, order, roles, title):
                 extra, p_txt = [[fmt_p(p), f"Fisher exact vs {BASELINE}"]], fmt_p(p)
             rows_tbl.append([nm(m), label, k, n, pct(k / n), pct(lo), pct(hi), p_txt])
             marks = (f'<line class="ci" x1="{x_of(x0, lo):.1f}" x2="{x_of(x0, hi):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>'
-                     f'<circle class="pt" cx="{x_of(x0, k / n):.1f}" cy="{cy:.1f}" r="5"/>')
+                     + marker(x_of(x0, k / n), cy, roles[m]))
             if key == "all":  # selective direct labels: the pooled rate only, one per model
                 marks += f'<text class="dlab" x="{x_of(x0, k / n):.1f}" y="{cy - 9:.1f}" text-anchor="middle">{pct(k / n)}</text>'
             body.append(hit(x0, cy - row_h / 2, pw, row_h, rate_tips(k, n, f"{nm(m)} · {label}", extra),
@@ -533,7 +580,7 @@ def fig_heatmap(runs, order, roles, title):
     keys = [k for k, _ in SETS]
     drills = sorted({r["drill"] for r in runs}, key=lambda d: (keys.index(d[0]), int(re.match(r"\w(\d+)", d).group(1))))
     groups = [(k, [d for d in drills if d[0] == k]) for k in keys if any(d[0] == k for d in drills)]
-    left, right, gap, row_h = 128, 8, 8, 28
+    left, right, gap, row_h = 158, 8, 8, 28
     cw = (W - left - right - gap * (len(groups) - 1)) / len(drills)
     top = 4 + STRIP
     ph = row_h * len(order)
@@ -572,7 +619,7 @@ def fig_heatmap(runs, order, roles, title):
 
 def fig_latency(runs, order, roles, title):
     """Boxplot (Tukey, on log10 seconds) with jittered runs; timeouts drawn as x at the limit."""
-    left, right, row_h = 128, 8, 46
+    left, right, row_h = 158, 8, 46
     pw = W - left - right
     top = 4 + 16
     ph = row_h * len(order)
@@ -634,7 +681,7 @@ RES_FACETS = [  # key, strip, axis max (None: from the data), tick format
 def fig_resources(res, order, roles, title):
     """Per-answer resource use by model: one facet per measure (own linear scale), Tukey box plus runs."""
     models = [m for m in order if any(r["model"] == m for r in res)]
-    left, right, gap, row_h = 128, 8, 12, 46
+    left, right, gap, row_h = 158, 8, 12, 46
     pw = (W - left - right - gap * (len(RES_FACETS) - 1)) / len(RES_FACETS)
     top = 4 + STRIP
     ph = row_h * len(models)
@@ -688,7 +735,7 @@ def fig_resources(res, order, roles, title):
 CSS = """
 :root{color-scheme:light;--page:#fff;--panel:#fff;--border:#c2c2c2;--grid:#ebebeb;--strip:#ebebeb;
 --strip-ink:#1a1a1a;--ink:#191919;--ink-2:#4d4d4d;--hair:#e7e7e7;--rule:#c2c2c2;--series:#257de0;
---better:#f47230;--other:#a6a6a6;--hover:rgba(0,0,0,.04);
+--better:#008a17;--worse:#ec4647;--other:#a6a6a6;--hover:rgba(0,0,0,.04);
 --q0:#9dc8f7;--q1:#84b9f3;--q2:#6aabf1;--q3:#519ced;--q4:#338ced;--q5:#257de0;--q6:#2370cd;--q7:#1b64be;
 --q8:#1757ac;--q9:#0f4a96;--q10:#0e3d7e}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){DARK}}
@@ -702,7 +749,8 @@ figure{margin:26px 0 0}
 .fighead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}.fighead>:nth-child(2){margin-left:auto}
 h2{font-size:15px;font-weight:600;margin:0}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--ink-2)}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
+.legend svg.ico{display:inline-block;width:12px;height:12px;margin:0 5px 0 0;vertical-align:-1px;overflow:visible}
+.deflt{fill:var(--ink-2);font-weight:400}
 button,select{font:inherit;font-size:12px;color:var(--ink-2);background:var(--page);border:1px solid var(--rule);border-radius:4px;padding:2px 8px}
 button{cursor:pointer}
 svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
@@ -713,7 +761,7 @@ svg text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .tick{fill:var(--ink-2);font-size:11px;font-variant-numeric:tabular-nums}.tick2{fill:var(--ink-2);font-size:10px}
 .lab{fill:var(--ink);font-size:11.5px}.lab.strong{font-weight:600}
 .dlab{fill:var(--ink);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
-.r-better{--c:var(--better)}.r-base{--c:var(--series)}.r-other{--c:var(--other)}
+.r-better{--c:var(--better)}.r-base{--c:var(--series)}.r-worse{--c:var(--worse)}.r-other{--c:var(--other)}
 .sw{fill:var(--c)}
 .ci{stroke:var(--c,var(--series));stroke-width:2;stroke-linecap:round}
 .pt{fill:var(--c,var(--series));stroke:var(--panel);stroke-width:2}
@@ -736,7 +784,7 @@ padding:6px 9px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);max-width:3
 """
 DARK = ("color-scheme:dark;--page:#191919;--panel:#191919;--border:#474747;--grid:#303030;--strip:#2a2a2a;"
         "--strip-ink:#efefef;--ink:#efefef;--ink-2:#9c9c9c;--hair:#303030;--rule:#474747;--series:#338ced;"
-        "--better:#e76624;--other:#5f5f5f;--hover:rgba(255,255,255,.06);" + "".join(
+        "--better:#008a17;--worse:#eb6263;--other:#5f5f5f;--hover:rgba(255,255,255,.06);" + "".join(
             f"--q{i}:{c};" for i, c in enumerate(["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0",
                                                   "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7"])))
 QCSS = "".join(f".q{i}{{fill:var(--q{i})}}" for i in range(11))
@@ -768,12 +816,15 @@ def table_html(header, rows):
     return f'<div class="tablewrap" hidden><table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
 
 
-LEGEND = {"better": f"better than {BASELINE} (p < {ALPHA})", "base": f"{BASELINE} (default)", "other": "not better"}
+LEGEND = {"better": f"better than {BASELINE} (p < {ALPHA})", "base": f"{BASELINE} (baseline)",
+          "worse": f"worse than {BASELINE} (p < {ALPHA})", "other": "no clear difference"}
+GROUP_WORDS = {"better": "green ▲", "base": "blue ●", "worse": "red ▼", "other": "gray ●"}
 
 
 def legend_html(roles):
-    present = [r for r in ("better", "base", "other") if r in roles.values()]
-    return '<span class="legend">' + "".join(f'<span class="r-{r}"><i></i>{esc(LEGEND[r])}</span>' for r in present) + "</span>"
+    present = [r for r in ("better", "base", "worse", "other") if r in roles.values()]
+    icon = lambda r: (f'<svg class="ico" viewBox="-7 -7 14 14" aria-hidden="true">{marker(0, 0, r, 4.5, "sw")}</svg>')
+    return '<span class="legend">' + "".join(f'<span class="r-{r}">{icon(r)}{esc(LEGEND[r])}</span>' for r in present) + "</span>"
 
 
 def dashboard_page(figs, n_runs, stamp):
@@ -843,7 +894,7 @@ def methods_page(ctx):
     rank_rows = "".join(
         f"<tr><td>{esc(nm(m))}</td><td class='n'>{k}</td><td class='n'>{n}</td><td class='n'>{pct(k / n)}</td>"
         f"<td class='n'>{pct(wilson(k, n)[0])}–{pct(wilson(k, n)[1])}</td><td class='n'>{esc(ctx['p_base'].get(m, '–'))}</td>"
-        f"<td>{esc({'better': 'orange', 'base': 'blue', 'other': 'gray'}[ctx['roles'][m]])}</td></tr>"
+        f"<td>{esc(GROUP_WORDS[ctx['roles'][m]])}</td></tr>"
         for m, (k, n) in ctx["ranking"])
     dropped = "".join(f"<li>{esc(reason)}: {n}</li>" for reason, n in ctx["dropped"].items() if n)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -920,16 +971,19 @@ follows the hypergeometric distribution:</p>
 <p>Example: {e['f_who']} vs {BASELINE} on all data drills, {e['f_k1']}/{e['f_n1']} vs {e['f_k2']}/{e['f_n2']} → p = {e['f_p']:.4f}.
 Check value: 7/21 vs 1/21 gives p = 0.0448.</p>
 
-<h2>7. Row order and colors</h2>
+<h2>7. Row order, colors and shapes</h2>
 <p>Rows are sorted by each model's pooled pass rate on the data drills (RAM, practice, fuel, fresh, daily job), the drills
-every model ran on harness v0.7.2; ties go to the higher Wilson lower bound. The colors mark three groups, computed from the
-same pooled counts:</p>
+every model ran on harness v0.7.2; ties go to the higher Wilson lower bound. Colors and shapes mark four groups, computed from
+the same pooled counts against the baseline, {BASELINE} (Hermes's default until 16 Dec 2026 and the reference of every
+experiment), with Fisher's two-sided test:</p>
 <ul>
-<li><strong>orange</strong>: pass rate higher than {BASELINE}'s, Fisher p &lt; {ALPHA};</li>
-<li><strong>blue</strong>: {BASELINE}, Pedro's current default;</li>
-<li><strong>gray</strong>: the rest (not better by that test).</li>
+<li><strong>green ▲</strong>: pass rate higher than {BASELINE}'s, p &lt; {ALPHA};</li>
+<li><strong>blue ●</strong>: {BASELINE}, the baseline;</li>
+<li><strong>red ▼</strong>: pass rate lower than {BASELINE}'s, p &lt; {ALPHA};</li>
+<li><strong>gray ●</strong>: no clear difference (p ≥ {ALPHA}).</li>
 </ul>
-<p>Model names are on the axis; colors only mark the group. A model can change group when new runs are added.</p>
+<p>The shape repeats what the color says, for readers who cannot tell red from green. "· default" marks Hermes's current
+default model ({esc(ctx['default'] or 'unknown')}). Model names are on the axis. A model can change group when new runs are added.</p>
 <table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs {BASELINE}</th><th>group</th></tr></thead><tbody>{rank_rows}</tbody></table>
 
 <h2>8. Heatmap tiles</h2>
@@ -1037,7 +1091,7 @@ def main():
     k, n = pooled[best]
     f_args = (*pooled[rival], *pooled.get(BASELINE, (0, 0)))
     n_tests = len({(r["model"], r["set"]) for r in same if r["model"] != BASELINE}) + len(order) - 1
-    ctx = {"stamp": stamp, "n_runs": len(runs), "n_res": len(res),
+    ctx = {"stamp": stamp, "n_runs": len(runs), "n_res": len(res), "default": DEFAULT_NOW,
            "res_models": sorted({nm(r["model"]) for r in res}), "dropped": dropped, "limit": 600, "roles": roles,
            "phases": list(dict.fromkeys([ph for ph, _ in PHASES.values()] + [ph for _, ph in LATER_PHASES])), "facts": model_facts(order),
            "p_base": {m: fmt_p(fisher(*pooled[m], *pooled[BASELINE])) for m in order

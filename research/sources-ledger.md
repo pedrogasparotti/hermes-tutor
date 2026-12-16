@@ -66,6 +66,7 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 
 | H15 | tutor channel: a drill batch blocks only drill pings/requests (scripts/origin.py reads the calling session's source from state.db; notify, ask_tutor.py and the drill runner use it) | Pedro 2026-12-15 22:00: "the local model tried to reach you earlier but he couldn't". Search of every non-drill session since 12-13: no real attempt; the only ping (00:43) was a drill's, and its request was moved aside by the runner. But during batches every real ping would have been refused and every request hidden | origin.py checked inside a real Hermes run (tool output "oneshot"); guard still blocks unknown callers |
 | H16 | other local models (Pedro 22:00: "you are allowed to experiment with other local models"): qwen3.5:4b (mlx, 4.7 GB at 64K), qwen3:4b-instruct-2507 (5.6 GB), granite4:tiny-h (4.7 GB); all 100% GPU at num_ctx 65536 | NEXT.md open item 4 (a 64K-capable tool model that fits) | screen M1 below; Pedro's default model unchanged (drills use hermes -z -m) |
+| H17 | Pedro's default model llama3.1:8b -> qwen3.5:4b (Pedro 2026-12-16: "yes, change the defaults to qwen"), switched 08:03 after that day's 08:00 job had finished on llama3.1:8b (ok, 08:02:38). Only ~/.hermes/config.yaml line 84 changed; backup config.yaml.bak-20261216T0803-qwen; reasoning_effort "high" kept (the setting every qwen drill ran with). The gateway re-reads config.yaml every turn (gateway/run_runtime_init.py: fresh, mtime-cached read), so no restart. granite4:tiny-h deleted (Pedro: "Delete it"; 4.2 GB). Rollback: put back `default: "llama3.1:8b"` (or copy line 84 from the backup) | M2-M4 below (qwen3.5:4b 45/63 vs 40/84, p = 0.004; tutor 16/16; 4.6 GB GPU) | check 08:03:33: one-shot without -m recorded sessions.model = qwen3.5:4b in state.db; Ollama /api/ps showed qwen3.5:4b loaded (4.6 GB). From now on drills without -m run qwen3.5:4b; the dashboard labels every run by state.db sessions.model (default history in dashboard.py DEFAULTS for runs without a session row) |
 
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
@@ -241,3 +242,24 @@ Resources (scripts/resmon.py, 1 s samples 00:51-08:40, no sudo; joined to runs b
 Hermes spends between model calls); the CPU is nearly idle. Memory is the limit: the Mac (16 GB, Pedro's
 apps open) peaked at 15.1 GB with the 9b. Swap grew from 3 GB to 12.5 GB over the night as models were
 swapped in and out; it is shared state, not attributable to one model. Power needs sudo (powermetrics).
+
+## 2026-12-16: pass^k and the literature digest
+
+pass^k (tau-bench, ICLR 2025): the chance that k tries all succeed, estimated as the mean over drills of
+C(c,k)/C(n,k) for c passes in n runs. Harness v0.7.2 data drills (21), same runs as the dashboard's model
+figure (runs from 20261215T211521, sets r x y z c, timeouts count as failures):
+
+| Model | runs per drill | pass@1 | pass^2 | pass^3 | drills passed in every run | never passed |
+|---|---|---|---|---|---|---|
+| qwen3.5:4b | 3 | 0.71 | 0.59 | 0.52 | 11/21 | 2/21 |
+| qwen3:4b-2507 | 4 | 0.68 | 0.62 | 0.58 | 12/21 | 5/21 |
+| llama3.1:8b | 4 | 0.48 | 0.36 | 0.30 | 6/21 | 7/21 |
+| qwen3.5:9b | 1 | 0.76 | - | - | 16/21 | 5/21 |
+
+The model with the best pass rate is not the most consistent (qwen3-2507 pass^3 0.58 vs 0.52 for
+qwen3.5:4b); on 21 drills that gap is within noise.
+
+Literature digest: research/harness-literature.md (41 works; venues checked in DBLP via Semantic Scholar,
+OpenReview, the ACL Anthology and the ICLR proceedings; the 2026 harness-optimization papers are preprints and
+marked so). Working log: ~/dev/research/sessions/agent-harness-improvement.md. LinkedIn draft (EN + PT-BR):
+posts/linkedin-harness-research.md; every project number in it is in this ledger.
