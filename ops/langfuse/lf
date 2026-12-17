@@ -1,0 +1,51 @@
+#!/bin/bash
+# Self-hosted Langfuse for Hermes (this Mac only). Secrets: ~/.config/langfuse-local/langfuse.env (mode 600).
+#   lf up            start (pulls images the first time) and wait until healthy
+#   lf down [-v]     stop; -v also deletes all Langfuse data volumes
+#   lf status        containers, health and memory use
+#   lf health        HTTP health of web (3000) and worker (3030)
+#   lf logs [svc]    last 100 log lines
+#   lf check         validate the compose files (prints nothing secret)
+#   lf api PATH      GET a public API path with the project keys, e.g. lf api /api/public/projects
+#   lf backup        Postgres dump (users, projects, keys; traces live in ClickHouse and are not included)
+# Never run `docker compose config` without --quiet or `docker inspect` on these containers: both print secrets.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+envf="$HOME/.config/langfuse-local/langfuse.env"
+[ -f "$envf" ] || { echo "lf: $envf is missing; run: python3 -I $here/make_env.py" >&2; exit 1; }
+dc=(docker compose -p langfuse --env-file "$envf" -f "$here/docker-compose.yml" -f "$here/docker-compose.override.yml")
+
+health() {
+  local ok=0
+  for url in http://127.0.0.1:3000/api/public/health http://127.0.0.1:3000/api/public/ready http://127.0.0.1:3030/api/health; do
+    code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$url" || true)
+    echo "  $code  $url"; [ "$code" = "200" ] || ok=1
+  done
+  return $ok
+}
+
+case "${1:-status}" in
+  up)
+    "${dc[@]}" up -d --wait --wait-timeout 300
+    for i in $(seq 1 40); do health >/dev/null 2>&1 && break; sleep 3; done
+    health ;;
+  down) shift; "${dc[@]}" down "$@" ;;
+  status)
+    "${dc[@]}" ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
+    ids=$("${dc[@]}" ps -q)
+    [ -n "$ids" ] && docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $ids
+    health || true ;;
+  health) health ;;
+  logs) shift; "${dc[@]}" logs --tail 100 "$@" ;;
+  check) "${dc[@]}" config --quiet && echo "compose files valid" ;;
+  api)
+    pk=$(grep '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=' "$envf" | cut -d= -f2-)
+    sk=$(grep '^LANGFUSE_INIT_PROJECT_SECRET_KEY=' "$envf" | cut -d= -f2-)
+    printf 'user = "%s:%s"\n' "$pk" "$sk" | curl -sS -m 15 -K - "http://127.0.0.1:3000${2:?path}" ;;
+  backup)
+    dir="$HOME/.local/share/langfuse-local/backups"; mkdir -p "$dir"
+    out="$dir/postgres-$(date +%Y%m%dT%H%M).sql.gz"
+    "${dc[@]}" exec -T postgres pg_dump -U postgres postgres | gzip > "$out"
+    chmod 600 "$out"; echo "lf: wrote $out" ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
+esac

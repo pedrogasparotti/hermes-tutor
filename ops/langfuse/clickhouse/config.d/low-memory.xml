@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- Low-memory server settings for a single-user Langfuse (container cap 1.5 GiB on a 16 GB Mac).
+     Source of the advice: https://clickhouse.com/docs/operations/tips (lower the mark cache, but not
+     below ~500 MB; disable the log tables and their metric collection). -->
+<clickhouse>
+    <max_server_memory_usage>1288490188</max_server_memory_usage>   <!-- 1.2 GiB, inside the container cap -->
+    <mark_cache_size>536870912</mark_cache_size>                     <!-- 512 MiB (default 5 GiB) -->
+
+    <!-- System log tables off: Langfuse does not use them and they grow without bound. -->
+    <query_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <query_views_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <part_log remove="1"/>
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <latency_log remove="1"/>
+    <error_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <session_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <asynchronous_insert_log remove="1"/>
+    <backup_log remove="1"/>
+    <s3queue_log remove="1"/>
+    <blob_storage_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>                      <!-- found still on in 26.3 at first start -->
+</clickhouse>

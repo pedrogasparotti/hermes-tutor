@@ -1,0 +1,34 @@
+# Local overrides for Hermes's self-hosted Langfuse: one user, this Mac only, memory-capped for a 16 GB Mac
+# that also runs the model. The official docker-compose.yml next to this file stays unmodified (see SOURCE).
+# Secrets and the image tag come from ~/.config/langfuse-local/langfuse.env (mode 600), passed by ./lf.
+services:
+  langfuse-web:
+    ports: !override
+      - 127.0.0.1:3000:3000          # official file publishes 3000 on every interface
+    environment:
+      AUTH_DISABLE_SIGNUP: "true"    # only the headless-init admin can sign in
+    mem_limit: 1g
+
+  langfuse-worker:
+    mem_limit: 768m
+
+  langfuse-ai-gateway:
+    profiles: ["ai-gateway"]         # optional per Langfuse docs; not started (no gateway keys)
+
+  clickhouse:
+    mem_limit: 1536m
+    volumes:                         # low-memory settings (ClickHouse docs: operations/tips)
+      - ./clickhouse/config.d/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/users.d/low-memory.xml:/etc/clickhouse-server/users.d/low-memory.xml:ro
+
+  minio:
+    ports: !override
+      - 127.0.0.1:9090:9000          # official file publishes 9090 on every interface
+      - 127.0.0.1:9091:9001
+    mem_limit: 384m
+
+  redis:
+    mem_limit: 256m
+
+  postgres:
+    mem_limit: 512m
