@@ -48,12 +48,8 @@ our H-rows, with a "next, smallest first" list). LinkedIn draft: posts/linkedin-
   DDR5 turn.
 
 ## Next, if continued
-0. No-plugin baseline (N0, started 17 Dec 00:40): qwen3.5:4b, pantano-harness disabled live, 2 rounds of all
-   29 drills. Its script re-enables the plugin when it ends; check with `hermes plugins list`. Then:
-   - rebuild with `python3 -I scripts/dashboard.py`: the N0 chart appears by itself;
-   - add a ledger row with N0 vs v0.7.2 and the Fisher p;
-   - delete exercises/artifacts files from runs that timed out, if they are empty.
-   d1 timed out at 600 s without the plugin.
+0. Done 17 Dec 02:41: no-plugin baseline (N0) on qwen3.5:4b. Data drills 23/42 without the plugin vs 65/88 on
+   v0.7.2 (p = 0.044); tutor drills 12/16 vs 16/16. The plugin is enabled again (ledger, last section).
    Dashboard style (Pedro): descriptive chart titles, no conclusions, no prose. Earlier pages are kept in
    reports/versions/.
 1. Watch the 08:00 job on 17 and 18 Dec (first runs on qwen3.5:4b): output file, last_status, and the
