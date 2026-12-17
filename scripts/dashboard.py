@@ -64,6 +64,9 @@ CUTOFF = {"20261215T012907": "2026-12-15T02:08:33"}  # AGENTS.md was edited mid-
 SAME_HARNESS_FROM = "20261215T211521"  # R3 and later: the model comparison
 # Langfuse (Docker) was up: Ollama dropped its prompt cache, so timings are inflated (ledger H18).
 # These runs count for pass rates but stay out of the seconds and resources figures.
+# Left out of every figure: granite4:tiny-h scored 0% (ledger M4) and was deleted on 16 Dec (Pedro).
+# The CPU measure is left out too: the model runs on the GPU (about 0.2 cores busy), so it was always near 0.
+DROPPED_MODELS = {"granite4:tiny-h"}
 LANGFUSE_UP = [("2026-12-16T22:22:00", "2026-12-16T23:24:00")]
 
 MODELS = [("llama3.1:8b", "llama3.1:8b"), ("qwen3:4b-instruct-2507-q4_K_M", "qwen3:4b-2507"),
@@ -679,7 +682,6 @@ def fig_latency(runs, order, roles, title):
 
 
 RES_FACETS = [  # key, strip, axis max (None: from the data), tick format
-    ("cores", "CPU cores busy, mean (of 10)", 10, "{:.0f}"),
     ("gpu_pct", "GPU busy, mean %", 100, "{:.0f}%"),
     ("model_gb", "model in GPU memory, GB", None, "{:.0f}"),
     ("mem_gb", "Mac memory in use, peak GB (of 16)", 16, "{:.0f}"),
@@ -730,10 +732,9 @@ def fig_resources(res, order, roles, title):
         med = lambda key: (fivenum([r[key] for r in mine if r.get(key) is not None]) or [None] * 5)[2] if any(
             r.get(key) is not None for r in mine) else None
         cell = lambda v, f="{:.1f}": "–" if v is None else f.format(v)
-        rows_tbl.append([nm(m), len(mine), cell(med("cores"), "{:.2f}"), cell(med("cpu_s"), "{:.0f}"),
-                         cell(med("gpu_pct"), "{:.0f}"), cell(med("model_gb")), cell(med("mem_gb")), cell(med("swap_gb")),
+        rows_tbl.append([nm(m), len(mine), cell(med("gpu_pct"), "{:.0f}"), cell(med("model_gb")), cell(med("mem_gb")), cell(med("swap_gb")),
                          cell(med("in_tok"), "{:.0f}"), cell(med("out_tok"), "{:.0f}"), cell(med("seconds"), "{:.0f}")])
-    header = ["model", "sampled runs", "CPU cores", "CPU s", "GPU %", "model GB", "Mac memory GB", "swap GB",
+    header = ["model", "sampled runs", "GPU %", "model GB", "Mac memory GB", "swap GB",
               "input tokens", "output tokens", "seconds"]
     return svg(top + ph + 22, "".join(body), title), (header, rows_tbl)
 
@@ -1025,10 +1026,6 @@ position means nothing.</dd>
 its window (end − seconds, end]; runs with less than 90% of their seconds sampled are left out
 ({ctx['n_res']} sampled runs so far: {esc(', '.join(ctx['res_models']) or 'none')}).</p>
 <dl>
-<dt>CPU cores busy, mean</dt><dd>CPU time used by the model runner (<code>ollama runner</code>), the Ollama server and
-Hermes's Python processes, divided by wall time. From the change in each process's cumulative CPU time (<code>ps</code>)
-between samples, not ps's smoothed %CPU. 1.0 = one core fully busy; the Mac has 10 (6 performance, 4 efficiency).</dd>
-<dt>CPU s</dt><dd>The same CPU time, summed over the answer (table only).</dd>
 <dt>GPU busy, mean %</dt><dd>The GPU's "Device Utilization %" (<code>ioreg</code>, IOAccelerator), averaged over the
 answer. It is for the whole Mac, but during a run the model is the main GPU user.</dd>
 <dt>Model in GPU memory</dt><dd>The loaded model's size in GPU memory as Ollama reports it (<code>/api/ps</code>,
@@ -1071,6 +1068,7 @@ def main():
     llama = [r for r in runs if r["model"] == BASELINE and r["variant"] in ("", f"-m {BASELINE}")]
     tutor = [r for r in llama if r["set"] in "dh" and r["phase"] in TUTOR_PHASES]
     data = [r for r in llama if r["set"] in DATA_SETS and r["phase"] in DATA_PHASES]
+    runs = [r for r in runs if r["model"] not in DROPPED_MODELS]
     same = [r for r in runs if r["tag"] >= SAME_HARNESS_FROM]
     timed = [r for r in same if not lf_up(r)]
     order, pooled = rank_models(same)

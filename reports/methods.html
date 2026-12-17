@@ -20,7 +20,7 @@ th{font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
 </head><body><main>
 <h1>Hermes drills · methods</h1>
 <p class="small">What each term on <a href="dashboard.html">the dashboard</a> means and how each number is computed.
-Examples use the same data (644 graded runs, 2026-12-17 00:25). Code: <code>scripts/dashboard.py</code>.</p>
+Examples use the same data (623 graded runs, 2026-12-17 00:34). Code: <code>scripts/dashboard.py</code>.</p>
 <script>for(const a of document.querySelectorAll('a[href="dashboard.html"]'))a.href+=location.hash</script>
 
 <h2>1. Runs, drills, rounds, phases</h2>
@@ -100,7 +100,7 @@ experiment), with Fisher's two-sided test:</p>
 </ul>
 <p>The shape repeats what the color says, for readers who cannot tell red from green. "· default" marks Hermes's current
 default model (qwen3.5:4b). Model names are on the axis. A model can change group when new runs are added.</p>
-<table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs llama3.1:8b</th><th>group</th></tr></thead><tbody><tr><td>qwen3.5:9b</td><td class='n'>16</td><td class='n'>21</td><td class='n'>76%</td><td class='n'>55%–89%</td><td class='n'>p = 0.027</td><td>green ▲</td></tr><tr><td>qwen3.5:4b</td><td class='n'>65</td><td class='n'>88</td><td class='n'>74%</td><td class='n'>64%–82%</td><td class='n'>p &lt; 0.001</td><td>green ▲</td></tr><tr><td>qwen3:4b-2507</td><td class='n'>57</td><td class='n'>84</td><td class='n'>68%</td><td class='n'>57%–77%</td><td class='n'>p = 0.012</td><td>green ▲</td></tr><tr><td>llama3.1:8b</td><td class='n'>40</td><td class='n'>84</td><td class='n'>48%</td><td class='n'>37%–58%</td><td class='n'>–</td><td>blue ●</td></tr><tr><td>granite4:tiny-h</td><td class='n'>0</td><td class='n'>21</td><td class='n'>0%</td><td class='n'>0%–15%</td><td class='n'>p &lt; 0.001</td><td>red ▼</td></tr></tbody></table>
+<table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs llama3.1:8b</th><th>group</th></tr></thead><tbody><tr><td>qwen3.5:9b</td><td class='n'>16</td><td class='n'>21</td><td class='n'>76%</td><td class='n'>55%–89%</td><td class='n'>p = 0.027</td><td>green ▲</td></tr><tr><td>qwen3.5:4b</td><td class='n'>65</td><td class='n'>88</td><td class='n'>74%</td><td class='n'>64%–82%</td><td class='n'>p &lt; 0.001</td><td>green ▲</td></tr><tr><td>qwen3:4b-2507</td><td class='n'>57</td><td class='n'>84</td><td class='n'>68%</td><td class='n'>57%–77%</td><td class='n'>p = 0.012</td><td>green ▲</td></tr><tr><td>llama3.1:8b</td><td class='n'>40</td><td class='n'>84</td><td class='n'>48%</td><td class='n'>37%–58%</td><td class='n'>–</td><td>blue ●</td></tr></tbody></table>
 
 <h2>8. Heatmap tiles</h2>
 <p>One tile per model and drill: <var>k</var>/<var>n</var> for that pair. The fill is step
@@ -133,10 +133,6 @@ position means nothing.</dd>
 its window (end − seconds, end]; runs with less than 90% of their seconds sampled are left out
 (114 sampled runs so far: llama3.1:8b, qwen3.5:4b, qwen3.5:9b, qwen3:4b-2507).</p>
 <dl>
-<dt>CPU cores busy, mean</dt><dd>CPU time used by the model runner (<code>ollama runner</code>), the Ollama server and
-Hermes's Python processes, divided by wall time. From the change in each process's cumulative CPU time (<code>ps</code>)
-between samples, not ps's smoothed %CPU. 1.0 = one core fully busy; the Mac has 10 (6 performance, 4 efficiency).</dd>
-<dt>CPU s</dt><dd>The same CPU time, summed over the answer (table only).</dd>
 <dt>GPU busy, mean %</dt><dd>The GPU's "Device Utilization %" (<code>ioreg</code>, IOAccelerator), averaged over the
 answer. It is for the whole Mac, but during a run the model is the main GPU user.</dd>
 <dt>Model in GPU memory</dt><dd>The loaded model's size in GPU memory as Ollama reports it (<code>/api/ps</code>,
@@ -151,14 +147,14 @@ read and wrote in the run's Hermes session (<code>~/.hermes/state.db</code>), ta
 
 <h2>11. Models</h2>
 <table><thead><tr><th>label</th><th>Ollama tag</th><th>parameters</th><th>quantization</th><th>architecture</th><th>max context</th></tr></thead>
-<tbody><tr><td>qwen3.5:9b</td><td><code>qwen3.5:9b</code></td><td>9.7B</td><td>nvfp4</td><td>qwen3_5</td><td class='n'>262144</td></tr><tr><td>qwen3.5:4b</td><td><code>qwen3.5:4b</code></td><td>4.5B</td><td>nvfp4</td><td>qwen3_5</td><td class='n'>262144</td></tr><tr><td>qwen3:4b-2507</td><td><code>qwen3:4b-instruct-2507-q4_K_M</code></td><td>4.0B</td><td>Q4_K_M</td><td>qwen3</td><td class='n'>262144</td></tr><tr><td>llama3.1:8b</td><td><code>llama3.1:8b</code></td><td>8.0B</td><td>Q4_K_M</td><td>llama</td><td class='n'>131072</td></tr><tr><td>granite4:tiny-h</td><td><code>granite4:tiny-h</code></td><td>?</td><td>?</td><td>?</td><td class='n'>?</td></tr></tbody></table>
+<tbody><tr><td>qwen3.5:9b</td><td><code>qwen3.5:9b</code></td><td>9.7B</td><td>nvfp4</td><td>qwen3_5</td><td class='n'>262144</td></tr><tr><td>qwen3.5:4b</td><td><code>qwen3.5:4b</code></td><td>4.5B</td><td>nvfp4</td><td>qwen3_5</td><td class='n'>262144</td></tr><tr><td>qwen3:4b-2507</td><td><code>qwen3:4b-instruct-2507-q4_K_M</code></td><td>4.0B</td><td>Q4_K_M</td><td>qwen3</td><td class='n'>262144</td></tr><tr><td>llama3.1:8b</td><td><code>llama3.1:8b</code></td><td>8.0B</td><td>Q4_K_M</td><td>llama</td><td class='n'>131072</td></tr></tbody></table>
 <p>Every model ran on the same Mac with the same Ollama settings: a 65,536-token context window, whatever its maximum.</p>
 
 <h2>12. Limits</h2>
 <ul>
 <li>The intervals and p-values treat runs as independent. Runs of the same drill repeat the same question, so they are
 not; the real uncertainty is larger than shown.</li>
-<li>About 30 model-vs-baseline comparisons are shown; at p &lt; 0.05 roughly one in twenty would look
+<li>About 24 model-vs-baseline comparisons are shown; at p &lt; 0.05 roughly one in twenty would look
 different by chance alone.</li>
 <li>Tuned sets (RAM, practice, fuel, tutor d) favor the harness version tuned on them; the fresh set is the fairest
 cross-model test, and it is small (7 drills).</li>
