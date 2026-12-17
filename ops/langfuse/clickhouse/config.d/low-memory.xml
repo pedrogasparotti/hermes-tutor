@@ -6,8 +6,11 @@
     <max_server_memory_usage>1288490188</max_server_memory_usage>   <!-- 1.2 GiB, inside the container cap -->
     <mark_cache_size>536870912</mark_cache_size>                     <!-- 512 MiB (default 5 GiB) -->
 
-    <!-- System log tables off: Langfuse does not use them and they grow without bound. -->
-    <query_log remove="1"/>
+    <!-- query_log stays on: the Langfuse worker reads it (v4 legacy-API usage job fails without it).
+         Kept 3 days. The other system logs are off: Langfuse does not read them and they only grow. -->
+    <query_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </query_log>
     <query_thread_log remove="1"/>
     <query_views_log remove="1"/>
     <query_metric_log remove="1"/>

@@ -8,6 +8,7 @@
 #   lf check         validate the compose files (prints nothing secret)
 #   lf api PATH      GET a public API path with the project keys, e.g. lf api /api/public/projects
 #   lf backup        Postgres dump (users, projects, keys; traces live in ClickHouse and are not included)
+#   lf traces [...]  recent traces without content: [--since 2h] [--session ID] [--trace ID] [--json] (lfq.py)
 # Never run `docker compose config` without --quiet or `docker inspect` on these containers: both print secrets.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -47,5 +48,6 @@ case "${1:-status}" in
     out="$dir/postgres-$(date +%Y%m%dT%H%M).sql.gz"
     "${dc[@]}" exec -T postgres pg_dump -U postgres postgres | gzip > "$out"
     chmod 600 "$out"; echo "lf: wrote $out" ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  traces) shift; exec /opt/homebrew/bin/python3 -I "$here/lfq.py" "$@" ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
 esac

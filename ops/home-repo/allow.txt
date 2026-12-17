@@ -1,2 +1,5 @@
 # Allowlist for scan_secrets.py: one finding per line, "<path glob><TAB><pattern name>  # why".
 # Paths are repo-relative (e.g. skills/foo/SKILL.md). Add a line only after reading the finding yourself.
+plugins/langfuse/tests/*	langfuse_secret_key  # upstream test fixtures (NousResearch/hermes-official-plugins a42a3b2): fake sk-lf- keys; read 2026-12-16, real keys absent
+plugins/langfuse/tests/*	sk_api_key  # same upstream tests: fake "sk-abcd" redaction fixture
+plugins/langfuse/tests/*	secret_assignment  # same upstream tests: fake URL credentials used to test the plugin redaction

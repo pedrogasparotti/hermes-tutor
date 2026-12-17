@@ -10,7 +10,7 @@ official `langfuse` plugin (Hermes plugin catalog; SDK `langfuse==4.15.2`).
 |---|---|
 | `docker-compose.yml` | Langfuse's official file, **unmodified**. Its source commit is in `SOURCE`. |
 | `docker-compose.override.yml` | Our changes: ports on 127.0.0.1 only, sign-up off, AI gateway not started, memory caps |
-| `clickhouse/` | ClickHouse low-memory settings (clickhouse.com/docs/operations/tips): 1.2 GiB ceiling, 512 MiB mark cache, 2 threads, system log tables off |
+| `clickhouse/` | ClickHouse low-memory settings (clickhouse.com/docs/operations/tips): 1.2 GiB ceiling, 512 MiB mark cache, 2 threads, system log tables off except `query_log` (the worker reads it; kept 3 days) |
 | `make_env.py` | Creates `~/.config/langfuse-local/langfuse.env` (mode 600) with random secrets, the image tag, `TELEMETRY_ENABLED=false` and headless init (org and project `hermes`, API keys, admin user). Prints names only, and never overwrites. |
 | `lf` | `up`, `down [-v]`, `status`, `health`, `logs`, `check`, `api PATH`, `backup` |
 
