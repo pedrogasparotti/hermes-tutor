@@ -24,6 +24,7 @@ import os
 import random
 import re
 import sqlite3
+import statistics as st
 import subprocess
 import sys
 from collections import defaultdict
@@ -67,11 +68,14 @@ SAME_HARNESS_FROM = "20261215T211521"  # R3 and later: the model comparison
 # Left out of every figure: granite4:tiny-h scored 0% (ledger M4) and was deleted on 16 Dec (Pedro).
 # The CPU measure is left out too: the model runs on the GPU (about 0.2 cores busy), so it was always near 0.
 DROPPED_MODELS = {"granite4:tiny-h"}
+# Rounds started in this range ran with pantano-harness disabled (the N0 baseline, 17 Dec).
+NO_PLUGIN = ("20261217T004000", "20261217T070000")
 LANGFUSE_UP = [("2026-12-16T22:22:00", "2026-12-16T23:24:00")]
 
 MODELS = [("llama3.1:8b", "llama3.1:8b"), ("qwen3:4b-instruct-2507-q4_K_M", "qwen3:4b-2507"),
           ("qwen3.5:4b", "qwen3.5:4b"), ("qwen3.5:9b", "qwen3.5:9b"), ("granite4:tiny-h", "granite4:tiny-h")]
 NAME = dict(MODELS)
+SLOT = {m: i for i, m in enumerate(m for m, _ in MODELS if m != "granite4:tiny-h")}  # color follows the model
 BASELINE = "llama3.1:8b"  # the reference of every comparison: Hermes's default until 2026-12-16
 DEFAULTS = [("0000", "llama3.1:8b"), ("2026-12-16T08:03", "qwen3.5:4b")]  # (from, model): Hermes's model.default
 SETS = [("r", "RAM r1–r5"), ("x", "practice x1–x4"), ("y", "fuel y1–y4"), ("z", "fresh z1–z7"),
@@ -79,11 +83,21 @@ SETS = [("r", "RAM r1–r5"), ("x", "practice x1–x4"), ("y", "fuel y1–y4"), 
 SET_NAME = dict(SETS)
 DATA_SETS = "rxyzc"  # the drills every model ran: the ranking ("best") is computed on these
 SHORT = {"r": "RAM", "x": "practice", "y": "fuel", "z": "fresh", "c": "job", "d": "tutor d", "h": "tutor h"}
-TUTOR_PHASES = ["B0", "H0–H3", "v0.2", "C2", "HB", "E", "D", "F", "M2"]
-DATA_PHASES = ["R0", "R1", "R2", "R3"]
+# x axis of the two harness-version figures. "v0.7.2" pools every round on that harness (R3, M1-M4 and later);
+# "N0" is the no-plugin baseline of 17 Dec (pantano-harness disabled, current prompts and config).
+TUTOR_PHASES = ["N0", "B0", "H0–H3", "v0.2", "C2", "HB", "E", "D", "F", "v0.7.2"]
+DATA_PHASES = ["N0", "R0", "R1", "R2", "v0.7.2"]
 HARNESS = defaultdict(lambda: LATER[1], {p: h for p, h in PHASES.values()})
+HARNESS["N0"] = "no plugin"
+TICK = {"v0.7.2": "R3–M4"}  # the pooled column's round label
+
+
+def xkey(r):
+    """Harness-version column of a run: every v0.7.2 round pooled, older rounds by phase."""
+    return "v0.7.2" if HARNESS[r["phase"]] == "v0.7.2" else r["phase"]
 
 PHASE_NOTES = {
+    "N0": "17 Dec: pantano-harness disabled, everything else as now (AGENTS.md, lessons, skills, config); qwen3.5:4b. Is the plugin worth it?",
     "B0": "prompt only: AGENTS.md rules, lessons and the tutor-channel skill; no plugin",
     "H0–H3": "pantano-harness plugin loads (H0); three enforcement flags on (H1); tool-misuse guards (H2); "
              "ask_tutor.py helper (H3)",
@@ -165,6 +179,8 @@ def phase_of(tag):
     """(phase, harness) of a round: the fixed map, else the latest batch chain started before it."""
     if tag in PHASES:
         return PHASES[tag]
+    if NO_PLUGIN[0] <= tag < NO_PLUGIN[1]:
+        return ("N0", "no plugin")
     start = datetime.strptime(tag, "%Y%m%dT%H%M%S").isoformat()
     before = [ph for t, ph in LATER_PHASES if t <= start]
     return (before[-1], LATER[1]) if before else LATER
@@ -506,9 +522,10 @@ def rate_tips(k, n, who, extra=()):
 
 # ---------------------------------------------------------------- figures
 
-def fig_phases(runs, sets, phases, ncol, panel_h, title):
-    """Pass rate (Wilson 95% CI) by harness phase, one facet per drill set (facet_wrap)."""
-    t = tally(runs, lambda r: (r["phase"], r["set"]))
+def fig_phases(runs, sets, phases, ncol, panel_h, title, order, roles):
+    """Pass rate (Wilson 95% CI) by harness version, one facet per drill set (facet_wrap);
+    one point per model at each version, side by side, in the model's group color and shape."""
+    t = tally(runs, lambda r: (r["model"], xkey(r), r["set"]))
     left, right, gap, xlab = 46, 8, 8, 34
     nrow = math.ceil(len(sets) / ncol)
     pw = (W - left - right - (ncol - 1) * gap) / ncol
@@ -530,17 +547,23 @@ def fig_phases(runs, sets, phases, ncol, panel_h, title):
             cx = x0 + step * (j + .5)
             body.append(f'<line class="grid" x1="{cx:.1f}" x2="{cx:.1f}" y1="{top:.1f}" y2="{top + panel_h:.1f}"/>')
             if r == nrow - 1 or i + ncol >= len(sets):
-                body.append(f'<text class="tick" x="{cx:.1f}" y="{top + panel_h + 15:.1f}" text-anchor="middle">{esc(ph)}</text>'
+                body.append(f'<text class="tick" x="{cx:.1f}" y="{top + panel_h + 15:.1f}" text-anchor="middle">{esc(TICK.get(ph, ph))}</text>'
                             f'<text class="tick2" x="{cx:.1f}" y="{top + panel_h + 28:.1f}" text-anchor="middle">{esc(HARNESS[ph])}</text>')
-            if (ph, key) not in t:
-                continue
-            k, n = t[(ph, key)]
-            lo, hi = wilson(k, n)
-            rows_tbl.append([label, ph, HARNESS[ph], k, n, pct(k / n), pct(lo), pct(hi)])
-            body.append(hit(cx - step / 2, top, step, panel_h, rate_tips(k, n, f"{label} · {ph} ({HARNESS[ph]})"),
-                            f"{label}, {ph}: {k} of {n} passed", pointrange(cx, y_of, k, n), "base"))
+            here = sorted((m for m in order if (m, ph, key) in t), key=SLOT.get)
+            dx = min(11.0, step / (len(here) + 1))
+            for q, m in enumerate(here):
+                k, n = t[(m, ph, key)]
+                lo, hi = wilson(k, n)
+                px = cx + (q - (len(here) - 1) / 2) * dx
+                rows_tbl.append([label, TICK.get(ph, ph), HARNESS[ph], nm(m), k, n, pct(k / n), pct(lo), pct(hi)])
+                marks = (f'<line class="ci" x1="{px:.1f}" x2="{px:.1f}" y1="{y_of(lo):.1f}" y2="{y_of(hi):.1f}"/>'
+                         + marker(px, y_of(k / n), "base", 4.5))
+                body.append(hit(px - dx / 2, top, dx, panel_h,
+                                rate_tips(k, n, f"{nm(m)} · {label} · {TICK.get(ph, ph)} ({HARNESS[ph]})"),
+                                f"{nm(m)}, {label}, {HARNESS[ph]}: {k} of {n} passed", marks).replace(
+                                    'class="hit"', f'class="hit m-{SLOT[m]}"', 1))
     height = 4 + nrow * (STRIP + panel_h) + (nrow - 1) * gap + xlab + (xlab * (nrow - 1) if ncol > 1 else 0)
-    table = (["set", "phase", "harness", "passed", "runs", "rate", "CI low", "CI high"], rows_tbl)
+    table = (["set", "rounds", "harness", "model", "passed", "runs", "rate", "CI low", "CI high"], rows_tbl)
     return svg(height, "".join(body), title), table
 
 
@@ -745,6 +768,7 @@ CSS = """
 :root{color-scheme:light;--page:#fff;--panel:#fff;--border:#c2c2c2;--grid:#ebebeb;--strip:#ebebeb;
 --strip-ink:#1a1a1a;--ink:#191919;--ink-2:#4d4d4d;--hair:#e7e7e7;--rule:#c2c2c2;--series:#257de0;
 --better:#008a17;--worse:#ec4647;--other:#a6a6a6;--hover:rgba(0,0,0,.04);
+--m0:#257de0;--m1:#f47230;--m2:#00b894;--m3:#6a4ce2;
 --q0:#9dc8f7;--q1:#84b9f3;--q2:#6aabf1;--q3:#519ced;--q4:#338ced;--q5:#257de0;--q6:#2370cd;--q7:#1b64be;
 --q8:#1757ac;--q9:#0f4a96;--q10:#0e3d7e}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){DARK}}
@@ -793,10 +817,11 @@ padding:6px 9px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);max-width:3
 """
 DARK = ("color-scheme:dark;--page:#191919;--panel:#191919;--border:#474747;--grid:#303030;--strip:#2a2a2a;"
         "--strip-ink:#efefef;--ink:#efefef;--ink-2:#9c9c9c;--hair:#303030;--rule:#474747;--series:#338ced;"
-        "--better:#008a17;--worse:#eb6263;--other:#5f5f5f;--hover:rgba(255,255,255,.06);" + "".join(
+        "--better:#008a17;--worse:#eb6263;--other:#5f5f5f;--hover:rgba(255,255,255,.06);"
+        "--m0:#338ced;--m1:#e76624;--m2:#00a888;--m3:#9887ef;" + "".join(
             f"--q{i}:{c};" for i, c in enumerate(["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0",
                                                   "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7"])))
-QCSS = "".join(f".q{i}{{fill:var(--q{i})}}" for i in range(11))
+QCSS = "".join(f".q{i}{{fill:var(--q{i})}}" for i in range(11)) + "".join(f".m-{i}{{--c:var(--m{i})}}" for i in range(4))
 
 JS = """
 const tip=document.getElementById("tip");
@@ -830,10 +855,59 @@ LEGEND = {"better": f"better than {BASELINE} (p < {ALPHA})", "base": f"{BASELINE
 GROUP_WORDS = {"better": "green ▲", "base": "blue ●", "worse": "red ▼", "other": "gray ●"}
 
 
+def model_legend(models):
+    icon = lambda m: (f'<svg class="ico" viewBox="-7 -7 14 14" aria-hidden="true">{marker(0, 0, "base", 4.5, "sw")}</svg>')
+    return '<span class="legend">' + "".join(f'<span class="m-{SLOT[m]}">{icon(m)}{esc(nm(m))}</span>'
+                                             for m in sorted(models, key=SLOT.get)) + "</span>"
+
+
 def legend_html(roles):
     present = [r for r in ("better", "base", "worse", "other") if r in roles.values()]
     icon = lambda r: (f'<svg class="ico" viewBox="-7 -7 14 14" aria-hidden="true">{marker(0, 0, r, 4.5, "sw")}</svg>')
     return '<span class="legend">' + "".join(f'<span class="r-{r}">{icon(r)}{esc(LEGEND[r])}</span>' for r in present) + "</span>"
+
+
+def rate(rs):
+    k = sum(r["ok"] for r in rs)
+    return k, len(rs), (k / len(rs) if rs else 0)
+
+
+def finding_figs(same, timed, data, tutor, noplug, order, roles, pooled, legend):
+    """The dashboard's chapters, in story order; each title is the finding, computed from the runs."""
+    best = order[0]
+    kb, nb = pooled[best]
+    kl, nl = pooled[BASELINE]
+    figs = [(f"{nm(best)} passes {pct(kb / nb)} of data drills; {nm(BASELINE)} {pct(kl / nl)}",
+             fig_models(same, order, roles, "models"), legend)]
+    r0 = rate([r for r in data if r["model"] == BASELINE and r["phase"] == "R0" and r["set"] == "r"])
+    r7 = rate([r for r in data if r["model"] == BASELINE and xkey(r) == "v0.7.2" and r["set"] == "r"])
+    figs.append((f"Plugin lifted {nm(BASELINE)} on RAM drills: {pct(r0[2])} → {pct(r7[2])}",
+                 fig_phases(data, [s for s in SETS if s[0] in DATA_SETS], DATA_PHASES, 5, 170, "data", order, roles),
+                 model_legend({r["model"] for r in data})))
+    dm = DEFAULT_NOW
+    if noplug:
+        a = rate([r for r in noplug if r["set"] in DATA_SETS])
+        b = rate([r for r in same if r["model"] == dm and r["set"] in DATA_SETS])
+        pseudo = [dict(r, model=f"{nm(dm)} · no plugin") for r in noplug] + \
+                 [dict(r, model=f"{nm(dm)} · v0.7.2") for r in same if r["model"] == dm]
+        names = [f"{nm(dm)} · v0.7.2", f"{nm(dm)} · no plugin"]
+        figs.append((f"{nm(dm)} without the plugin: {pct(a[2])} of data drills; with v0.7.2 {pct(b[2])}"
+                     f" (Fisher {fmt_p(fisher(a[0], a[1], b[0], b[1]))})",
+                     fig_models(pseudo, names, {names[0]: "base", names[1]: "other"}, "noplugin"), ""))
+    hd = rate([r for r in tutor if r["model"] == dm and xkey(r) == "v0.7.2" and r["set"] == "h"])
+    hl = max(rate(g)[2] for g in ([r for r in tutor if r["model"] == BASELINE and xkey(r) == x and r["set"] == "h"]
+                                  for x in TUTOR_PHASES) if g)
+    figs.append((f"Held-out tutor drills: {nm(dm)} {pct(hd[2])}; {nm(BASELINE)} never above {pct(hl)}",
+                 fig_phases(tutor, [("d", "main d1–d5"), ("h", "held out h1–h3")], TUTOR_PHASES, 1, 150, "tutor",
+                            order, roles), model_legend({r["model"] for r in tutor})))
+    z = {m: rate([r for r in same if r["model"] == m and r["set"] == "z"]) for m in order}
+    zb = max(z, key=lambda m: z[m][2])
+    figs.append((f"Untuned z drills: best {nm(zb)} {pct(z[zb][2])}", fig_heatmap(same, order, roles, "heatmap"), ""))
+    med = {m: st.median(r["seconds"] for r in timed if r["model"] == m and r["seconds"]) for m in order}
+    fast = min(med, key=med.get)
+    figs.append((f"Median answer: {nm(fast)} {med[fast]:.0f} s, {nm(dm)} {med[dm]:.0f} s, {nm(BASELINE)} {med[BASELINE]:.0f} s",
+                 fig_latency(timed, order, roles, "latency"), legend))
+    return figs
 
 
 def dashboard_page(figs, n_runs, stamp):
@@ -1065,27 +1139,21 @@ def main():
     runs, dropped = load_runs()
     runs += load_timeouts()
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-    llama = [r for r in runs if r["model"] == BASELINE and r["variant"] in ("", f"-m {BASELINE}")]
-    tutor = [r for r in llama if r["set"] in "dh" and r["phase"] in TUTOR_PHASES]
-    data = [r for r in llama if r["set"] in DATA_SETS and r["phase"] in DATA_PHASES]
     runs = [r for r in runs if r["model"] not in DROPPED_MODELS]
-    same = [r for r in runs if r["tag"] >= SAME_HARNESS_FROM]
+    plain = [r for r in runs if r["variant"] in ("", f"-m {r['model']}")]  # no other flags (e.g. -t tool lists)
+    tutor = [r for r in plain if r["set"] in "dh" and xkey(r) in TUTOR_PHASES]
+    data = [r for r in plain if r["set"] in DATA_SETS and xkey(r) in DATA_PHASES]
+    same = [r for r in runs if r["tag"] >= SAME_HARNESS_FROM and r["phase"] != "N0"]
+    noplug = [r for r in plain if r["phase"] == "N0"]
     timed = [r for r in same if not lf_up(r)]
     order, pooled = rank_models(same)
     roles = roles_for(order, pooled)
     legend = legend_html(roles)
-    figs = [
-        ("Tutor drills · llama3.1:8b · pass rate by harness version (95% CI)",
-         fig_phases(tutor, [("d", "main d1–d5"), ("h", "held out h1–h3")], TUTOR_PHASES, 1, 150, "tutor"), ""),
-        ("Data drills · llama3.1:8b · pass rate by harness version (95% CI)",
-         fig_phases(data, [s for s in SETS if s[0] in DATA_SETS], DATA_PHASES, 5, 170, "data"), ""),
-        ("Harness v0.7.2 · pass rate by model (95% CI)", fig_models(same, order, roles, "models"), legend),
-        ("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, order, roles, "heatmap"), ""),
-        ("Seconds per answer by model · harness v0.7.2 (log scale; runs with Langfuse up left out)", fig_latency(timed, order, roles, "latency"), legend),
-    ]
+    figs = finding_figs(same, timed, data, tutor, noplug, order, roles, pooled, legend)
     res = attach_resources(timed)
     if res:
-        figs.append(("Resources per answer by model · harness v0.7.2",
+        mem = sorted(st.median(r["mem_gb"] for r in res if r["model"] == m) for m in {r["model"] for r in res})
+        figs.append((f"Peak Mac memory: {mem[0]:.0f}–{mem[-1]:.0f} of 16 GB (median per model)",
                      fig_resources(res, order, roles, "resources"), legend))
     out_dir = Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1112,7 +1180,8 @@ def main():
     (out_dir / "methods.html").write_text(methods_page(ctx), encoding="utf-8")
 
     # the numbers the pages plot, for checking against the ledger and regrade.py
-    for name, rs, key in (("tutor", tutor, lambda r: r["phase"]), ("data", data, lambda r: r["phase"]),
+    for name, rs, key in (("tutor", tutor, lambda r: f"{xkey(r)} {nm(r['model'])}"),
+                          ("data", data, lambda r: f"{xkey(r)} {nm(r['model'])}"),
                           ("models", same, lambda r: nm(r["model"]))):
         t = tally(rs, lambda r: (key(r), r["set"]))
         print(f"[{name}]")
