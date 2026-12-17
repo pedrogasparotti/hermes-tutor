@@ -33,6 +33,15 @@ pressure. Two limits failed:
   - With Docker stopped, a turn reused about 13.4k tokens and the four x drills took 28-39 s instead of 61-66 s.
   - The plugin itself is not the cause: it was enabled in both cases, and it only reads the requests.
 
+## Langfuse UI vs our HTML pages
+
+Decided by Pedro on 2026-12-16: our HTML pages stay as they are, outside Langfuse, and nothing is integrated.
+
+- **Langfuse can't host them:** its dashboards are built from its own widgets, over its own data (traces, observations, scores). Custom HTML can't be embedded.
+- **`reports/dashboard.html`** (drill statistics) uses data Langfuse never receives: `exercises/results.jsonl` and the run transcripts. A widget can't compute its Wilson intervals, Fisher tests, drill × model heatmap or pass^k either.
+- **`panels/langfuse-panels.html`** (built by `panels.py` from Langfuse data): its stacked time split per turn and its fitted tokens-per-second line have no widget equivalent. Latency and tokens per call could be rebuilt as widgets.
+- **Path not taken:** if native widgets are ever wanted, send each drill's outcome as a Langfuse score (`POST /api/public/scores`), matched to its trace by the session id in `exercises/runs/*.json`. Pass rate and latency would then sit side by side in the Langfuse UI.
+
 ## Files
 
 | File | What it is |

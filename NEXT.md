@@ -27,6 +27,8 @@ our H-rows, with a "next, smallest first" list). LinkedIn draft: posts/linkedin-
   `lf traces`, then `lf down`. Off by default, with the plugin disabled and Docker quit. With Docker running,
   every Hermes turn is about 30 s slower (Ollama drops its prompt cache), so never run a timing batch with it
   up unless that is what you measure.
+- Our HTML pages (reports/dashboard.html, ops/langfuse/panels/) stay outside Langfuse: Pedro, 2026-12-16.
+  The reasons and the path not taken (drill scores) are in ops/langfuse/README.md, "Langfuse UI vs our HTML pages".
 
 ## Results on harness v0.7.2 (data drills pooled; ledger sections M2-M4 and 2026-12-16 have every number)
 - qwen3.5:9b 76% (1 round), qwen3.5:4b 71%, qwen3:4b-2507 68%, llama3.1:8b 48%, granite4:tiny-h 0%.
