@@ -1,0 +1,2 @@
+# Allowlist for scan_secrets.py: one finding per line, "<path glob><TAB><pattern name>  # why".
+# Paths are repo-relative (e.g. skills/foo/SKILL.md). Add a line only after reading the finding yourself.

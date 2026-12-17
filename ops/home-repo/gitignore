@@ -1,0 +1,40 @@
+# ~/.hermes/.gitignore. Source: ~/dev/hermes/ops/home-repo/gitignore (edit there, then run install.sh).
+# Allowlist: this repo tracks only Hermes's own capabilities. Everything else in ~/.hermes is runtime
+# state, user data, caches, secrets, or Hermes's code (hermes-agent/, versioned upstream on GitHub).
+/*
+!/.gitignore
+!/SOUL.md
+!/config.yaml
+!/memories/
+!/skills/
+!/cron/
+!/scripts/
+!/plugins/
+!/hooks/
+
+# Inside the allowed folders: cron keeps only its job definitions; skills/.* is curator and hub state.
+/cron/*
+!/cron/jobs.json
+/skills/.*
+
+# Second layer, anywhere: Hermes's profile-distribution denylist plus what it misses (.env.bak-*, nous_auth.json).
+.env
+.env.*
+*.env
+auth.json
+*auth*.json
+vault/
+platforms/
+pairing/
+*.pem
+*.key
+*.p12
+*.bak
+*.bak-*
+*.bak.*
+*.lock
+*.db
+*.db-*
+__pycache__/
+*.py[cod]
+.DS_Store
