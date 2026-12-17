@@ -67,6 +67,8 @@ work-machine guide (redirected to another domain, not followed), PyPI hermes-oll
 | H15 | tutor channel: a drill batch blocks only drill pings/requests (scripts/origin.py reads the calling session's source from state.db; notify, ask_tutor.py and the drill runner use it) | Pedro 2026-12-15 22:00: "the local model tried to reach you earlier but he couldn't". Search of every non-drill session since 12-13: no real attempt; the only ping (00:43) was a drill's, and its request was moved aside by the runner. But during batches every real ping would have been refused and every request hidden | origin.py checked inside a real Hermes run (tool output "oneshot"); guard still blocks unknown callers |
 | H16 | other local models (Pedro 22:00: "you are allowed to experiment with other local models"): qwen3.5:4b (mlx, 4.7 GB at 64K), qwen3:4b-instruct-2507 (5.6 GB), granite4:tiny-h (4.7 GB); all 100% GPU at num_ctx 65536 | NEXT.md open item 4 (a 64K-capable tool model that fits) | screen M1 below; Pedro's default model unchanged (drills use hermes -z -m) |
 | H17 | Pedro's default model llama3.1:8b -> qwen3.5:4b (Pedro 2026-12-16: "yes, change the defaults to qwen"), switched 08:03 after that day's 08:00 job had finished on llama3.1:8b (ok, 08:02:38). Only ~/.hermes/config.yaml line 84 changed; backup config.yaml.bak-20261216T0803-qwen; reasoning_effort "high" kept (the setting every qwen drill ran with). The gateway re-reads config.yaml every turn (gateway/run_runtime_init.py: fresh, mtime-cached read), so no restart. granite4:tiny-h deleted (Pedro: "Delete it"; 4.2 GB). Rollback: put back `default: "llama3.1:8b"` (or copy line 84 from the backup) | M2-M4 below (qwen3.5:4b 45/63 vs 40/84, p = 0.004; tutor 16/16; 4.6 GB GPU) | check 08:03:33: one-shot without -m recorded sessions.model = qwen3.5:4b in state.db; Ollama /api/ps showed qwen3.5:4b loaded (4.6 GB). From now on drills without -m run qwen3.5:4b; the dashboard labels every run by state.db sessions.model (default history in dashboard.py DEFAULTS for runs without a session row) |
+| H18 | Self-hosted Langfuse 4.99.0 (ops/langfuse: Langfuse's compose file unmodified plus an override: 127.0.0.1-only ports, sign-up off, memory caps, ClickHouse low-memory settings; `lf`, `lfq.py`) and the official Hermes plugin `langfuse` 2.1.1 (catalog pin a42a3b2), keys in a marked block of ~/.hermes/.env, capture "sanitized". **On demand**: `lf up` / `lf down` start/stop Langfuse and Docker Desktop and enable/disable the plugin live (no gateway restart). `hermes -z` one-shots and drills run inside the gateway (tag platform:cli), so process env vars never reach the plugin; a drill is found by its session id (exercises/runs/*.json) | Pedro 2026-12-16 ("can we use langfuse to monitor?"); Langfuse self-hosting docs; plugin README | Gate 22:40 (21 data drills, Langfuse up): 16/21 vs 46/63 (p = 1.00); median 70 s vs 47 s (+49%, every drill slower); swap +2.4 GB at peak, so **failed** and Langfuse is on demand. Cause: with Docker running, Ollama's prompt cache reused 0 tokens in 51 requests. With Docker stopped, x1-x4 took 28-39 s (were 61-66). Details in the last section |
+| H19 | Hermes's own capabilities versioned. ~/.hermes is a local git repo: the allowlist .gitignore keeps SOUL.md, config.yaml, memories, skills, cron/jobs.json, scripts, plugins and hooks, and secrets stay ignored. Pre-commit secret gate (ops/home-repo/scan_secrets.py, 10 tests, allow.txt). Daily 23:50 launchd snapshot (snapshot.sh, also run before and after each change); the RAM tracker repo is snapshotted too. Baseline e03b4e7 (332 files); plugin install f9fa340 | Pedro 2026-12-16 ("what about hermes own capabilities??"); Hermes docs profile-distributions.md | `hermes doctor` identical before and after (158 lines). Drill prompts unaffected: drill sessions run with cwd /Users/home and no git root, and the system prompt hash was the same before and after |
 
 ## Scoreboard (full-success outcomes; scripts/scoreboard.py, outcome lists pinned in exercises/drills/*.json)
 
@@ -268,3 +270,37 @@ Daily job reference (resmon, 1 s samples): the 16 Dec 08:00 run, the last on lla
 During it the GPU was 99% busy (median), model memory on the GPU was 7.7 GB (max 8.4), and Mac memory
 peaked at 14.7 GB of 16. Idle just before it: 0% GPU, 0.5 GB GPU memory, 9.2 GB in use. The first runs on
 qwen3.5:4b (17-18 Dec) compare against this; the drills predict about 4.6 GB of GPU memory.
+
+## 2026-12-16 night: Langfuse gate and Ollama's prompt cache
+
+**Setup.** The gate (plan B6) was one round of the 21 data drills (sets r, x, y, z, c1) on the default model,
+qwen3.5:4b without `-m`, with Langfuse up, from 22:40 to 23:17. Resources were sampled once a second in
+exercises/resources/resmon-20261216T224013.csv.
+
+| Same 21 drills, qwen3.5:4b, v0.7.2 | Runs | Passed (raw grader) | Median s | Quartiles s |
+|---|---|---|---|---|
+| Before (15-16 Dec) | 63 | 46 | 47 | 26-67 |
+| Langfuse up | 21 | 16 (Fisher p = 1.00) | 70 | 66-93 |
+
+- **Swap:** 6.0 GB used at the start, 8.4 GB at peak (+2.4 GB) and 6.6 GB at the end. The lowest free-memory level was 13%.
+- **Verdict:** latency (+49%) and swap failed, so Langfuse runs on demand (ops/langfuse/README.md).
+
+**Why.** Ollama's server.log records every prefix-cache decision (prefix_cache.go "cache hit/miss" lines):
+- **Before:**
+  - The first request of a drill matched about 13.1k tokens, the system prompt; 26 of 63 first requests were hits.
+  - Later requests in a run were hits 77 times out of 100.
+- **Langfuse up:** none of 51 requests reused anything, not even the second call of a turn. Every call re-read 13-22k tokens at about 465 tokens/s.
+- **Docker stopped** (23:25, plugin still enabled):
+  - Two identical one-shots took 32 s, then 2 s: 13,077 tokens were reused.
+  - x1-x4 took 28-39 s. They took 61-66 s with Langfuse up and 18-34 s before.
+  - Within-turn calls reused about 13.4k tokens.
+  - Across drills, only one restored a cached prefix (8,192 tokens). So cross-drill reuse was weaker than before.
+- **The plugin is not the cause:** it only reads requests in pre_api_request, and the system prompt hash was identical across all drills both nights.
+- **Mechanism:** qwen3.5:4b is a hybrid model served by Ollama's MLX runner. Reusing a prefix needs a saved state at that position: the log reports "matched" (the common prefix) separately from "cached" (what was restored). The cache therefore depends on memory headroom.
+- **Not tested, an inference:** the 16 Dec afternoon Discord chat had no Docker running, but its prompts reached 40-57k tokens.
+  - It reused nothing: 0 hits in 44 requests after the 16:18 model load, although 10.3 GiB was free at that load.
+  - This would explain most of the 86-minute DDR5 turn: each call re-read the whole conversation, about 100-150 s.
+  - Free memory at model load alone does not predict hits.
+
+Also learned: `hermes -z` one-shots and drills do not run in their own process. They run inside the gateway
+(tui_gateway websocket), tagged platform:cli in Langfuse.

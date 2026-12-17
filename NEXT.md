@@ -1,4 +1,4 @@
-# Where the harness work stands (2026-12-16 08:30)
+# Where the harness work stands (2026-12-16 23:45)
 
 Goal (Pedro): make the Hermes harness run weak local models well, first of all reading simple data
 (RAM price sheet, small CSV/JSON files) and the daily RAM job.
@@ -20,6 +20,13 @@ our H-rows, with a "next, smallest first" list). LinkedIn draft: posts/linkedin-
   models). granite4:tiny-h deleted on 16 Dec (Pedro approved).
 - Resource sampler: `python3 -I scripts/resmon.py --until <time>` -> exercises/resources/resmon-*.csv,
   joined to runs by the dashboard (figure 6).
+- Hermes's own capabilities are in git (ledger H19): ~/.hermes is a local repo with an allowlist .gitignore,
+  a pre-commit secret gate and a daily 23:50 snapshot. Before and after changing Hermes, run
+  `bash ops/home-repo/snapshot.sh "before: ..."`. No remote.
+- Langfuse, self-hosted and on demand (ledger H18; ops/langfuse/README.md): `ops/langfuse/lf up`, then
+  `lf traces`, then `lf down`. Off by default, with the plugin disabled and Docker quit. With Docker running,
+  every Hermes turn is about 30 s slower (Ollama drops its prompt cache), so never run a timing batch with it
+  up unless that is what you measure.
 
 ## Results on harness v0.7.2 (data drills pooled; ledger sections M2-M4 and 2026-12-16 have every number)
 - qwen3.5:9b 76% (1 round), qwen3.5:4b 71%, qwen3:4b-2507 68%, llama3.1:8b 48%, granite4:tiny-h 0%.
@@ -31,17 +38,31 @@ our H-rows, with a "next, smallest first" list). LinkedIn draft: posts/linkedin-
 - GPU memory: 4.6 GB (qwen3.5:4b), 5.3 (qwen3-2507), 6.9 (8B), 8.9 (9b); the Mac peaks at 12-15 of 16 GB.
 - Still weak for every model: new phrasings of subset counts and averages (fresh z set: 9b 2/7,
   qwen3.5:4b 11/21), US$ vs R$ rows, listing rows that do not fit the question.
+- 16 Dec night, on the default model (no -m): the 21 data drills scored 16/21 with Langfuse up, but timings are
+  inflated by Docker (median 70 s). With Docker stopped, x1-x4 passed 3/4 in 28-39 s.
+- Latency is mostly Ollama's prompt cache. Every turn starts with a ~13k-token prompt (about 28 s to read
+  on qwen3.5:4b), and it is reused only when the cache survives: see the ledger's last section. The 16 Dec
+  Discord chat probably reused nothing (40-57k-token prompts), which would explain most of the 86-minute
+  DDR5 turn.
 
 ## Next, if continued
 1. Watch the 08:00 job on 17 and 18 Dec (first runs on qwen3.5:4b): output file, last_status, and the
-   posted numbers against the sheet. Rerun the data sets once on the default (no -m).
-2. Harness levers from research/harness-literature.md, smallest first: pass^k and drill-clustered
+   posted numbers against the sheet. Tracing it means `lf up` before 08:00, with Pedro's OK, and `lf down`
+   after. The data-set rerun on the default model was done on 16 Dec, but with Langfuse up. Rerun it with
+   Docker stopped for clean timings.
+2. Prompt cache, the biggest latency lever. Check `prefix_cache.go` hits in ~/.ollama/logs/server.log after
+   any change. Candidates:
+   - a shorter system prompt and tool list (H4);
+   - a longer Ollama keep_alive, since the model unloads after 5 idle minutes and the cache goes with it;
+   - checking how many prefix snapshots the MLX runner keeps;
+   - Discord compaction thresholds, so a long chat stays well below 40k tokens.
+3. Harness levers from research/harness-literature.md, smallest first: pass^k and drill-clustered
    intervals on the dashboard; check every number in a data answer against the turn's tool results;
    H4 tool-surface A/B (trimmed tool list, shorter descriptions); constrained tool arguments via Ollama
    `format` if Hermes's tool path allows it; re-run H8's placement test and the "runs datatable.py itself"
    count on qwen3.5:4b.
-3. More fresh questions (a z2 set) before tuning anything on z: z is the only untuned test.
-4. No automated optimizer (DSPy, Meta-Harness style) before the grader is audited again and fresh
+4. More fresh questions (a z2 set) before tuning anything on z: z is the only untuned test.
+5. No automated optimizer (DSPy, Meta-Harness style) before the grader is audited again and fresh
    holdouts exist: an optimizer learns the grader's mistakes too.
 
 ## Rules learned the hard way
@@ -54,3 +75,8 @@ our H-rows, with a "next, smallest first" list). LinkedIn draft: posts/linkedin-
   a wrong extra claim) and false failures (English-only words, number formats). Grader rules apply to
   every phase; record the before/after in the ledger.
 - Models answer in Portuguese even to English prompts (Hermes memory: Pedro writes Portuguese).
+- `hermes -z` one-shots and drills run INSIDE the gateway (tag platform:cli). Env vars set for the client
+  never reach plugins, and a running gateway keeps its dependency environment, so a new plugin dependency
+  needs `hermes gateway restart`. Enabling or disabling a plugin is live.
+- Before reading latency, check Ollama's prompt cache (server.log prefix_cache lines). The same drills ran
+  1.8x slower when the cache was being dropped.

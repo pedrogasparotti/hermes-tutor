@@ -1,8 +1,37 @@
-# Self-hosted Langfuse for Hermes
+# Self-hosted Langfuse for Hermes (on demand)
 
-Langfuse traces every Hermes turn: each model call (tokens, latency) and each tool call (inputs and results).
-It runs only on this Mac, in Docker Desktop, at http://localhost:3000. Hermes sends traces through the
-official `langfuse` plugin (Hermes plugin catalog; SDK `langfuse==4.15.2`).
+Langfuse traces every Hermes turn: each model call (tokens, latency) and each tool call. Content is captured
+"sanitized", the plugin default. It runs only on this Mac, in Docker Desktop, at http://localhost:3000. Hermes
+sends traces through the official `langfuse` plugin (Hermes plugin catalog, 2.1.1; SDK `langfuse==4.15.2`).
+
+**It is on demand:** off by default, on while you look at something.
+
+```
+lf up        # starts Docker Desktop if needed, then Langfuse, then enables the Hermes plugin (about 40 s)
+lf traces    # recent turns without content: --since 2h, --session ID, --trace ID, --json
+lf down      # disables the plugin, stops Langfuse, quits Docker Desktop if nothing else runs in it
+```
+
+Turns made while it is off are not traced. The plugin is enabled and disabled live; no gateway restart is
+needed. `hermes plugins enable` logs a "dependencies were installed after this process started" warning from
+its own short-lived process, not from the gateway: ignore it.
+
+## Why on demand (measured 2026-12-16)
+
+The plan allowed always-on only if, with Langfuse up, the 21 data drills on qwen3.5:4b met all four limits:
+latency at most 15% slower, pass rate not significantly lower, swap growth under 1 GiB, no critical memory
+pressure. Two limits failed:
+
+| Same 21 drills, qwen3.5:4b, harness v0.7.2 | Runs | Passed | Median | Middle half |
+|---|---|---|---|---|
+| Before (15-16 Dec) | 63 | 46 | 47 s | 26-67 s |
+| Langfuse up (16 Dec 22:40) | 21 | 16 (Fisher p = 1.00) | 70 s | 66-93 s |
+
+- **Swap:** grew by 2.4 GB at peak, from 6.0 to 8.4 GB.
+- **Cause:** Ollama's prompt cache.
+  - With Docker running, it kept nothing between requests: 0 tokens reused in 51 requests, so every turn re-read its 13k-token prompt (about 28 s).
+  - With Docker stopped, a turn reused about 13.4k tokens and the four x drills took 28-39 s instead of 61-66 s.
+  - The plugin itself is not the cause: it was enabled in both cases, and it only reads the requests.
 
 ## Files
 
@@ -12,7 +41,14 @@ official `langfuse` plugin (Hermes plugin catalog; SDK `langfuse==4.15.2`).
 | `docker-compose.override.yml` | Our changes: ports on 127.0.0.1 only, sign-up off, AI gateway not started, memory caps |
 | `clickhouse/` | ClickHouse low-memory settings (clickhouse.com/docs/operations/tips): 1.2 GiB ceiling, 512 MiB mark cache, 2 threads, system log tables off except `query_log` (the worker reads it; kept 3 days) |
 | `make_env.py` | Creates `~/.config/langfuse-local/langfuse.env` (mode 600) with random secrets, the image tag, `TELEMETRY_ENABLED=false` and headless init (org and project `hermes`, API keys, admin user). Prints names only, and never overwrites. |
-| `lf` | `up`, `down [-v]`, `status`, `health`, `logs`, `check`, `api PATH`, `backup` |
+| `lf` | `up`, `down [-v]`, `status`, `health`, `logs`, `check`, `api PATH`, `backup`, `traces` |
+| `lfq.py` | `lf traces`: reads the real-time Observations API v2, never the prompt, response or metadata fields |
+
+## Finding a turn
+
+- **Discord:** tag `platform:discord`.
+- **Cron jobs:** tags `trigger:cron` and `cron-job:<id>`.
+- **`hermes -z` one-shots and drills:** these run inside the gateway, tagged `platform:cli`. A drill's Hermes session ID is in `exercises/runs/<time>-<drill>.json`; use `lf traces --since 1d --session <id>`.
 
 ## Sign in
 
@@ -21,8 +57,8 @@ official `langfuse` plugin (Hermes plugin catalog; SDK `langfuse==4.15.2`).
 
 ## Memory (16 GB Mac)
 
-- **Docker Desktop:** 4 GiB, 4 CPUs, 1 GiB swap. Set in `settings-store.json`; the backup is `settings-store.json.bak-20261216T-langfuse`.
-- **At idle, first start:** about 1.5 GiB in total.
+- **Docker Desktop:** 4 GiB, 4 CPUs, 1 GiB swap, AutoStart off. Set in `settings-store.json`; the backup is `settings-store.json.bak-20261216T-langfuse`.
+- **At idle, first start:** about 1.5 GiB inside the VM; the VM took about 1.4 GB of the Mac's RAM.
 
 | Service | Use at idle | Cap |
 |---|---|---|
@@ -40,12 +76,13 @@ official `langfuse` plugin (Hermes plugin catalog; SDK `langfuse==4.15.2`).
 
 ## Upgrade
 
-1. Change `LANGFUSE_IMAGE_TAG` in `langfuse.env`, and `IMAGE_TAG` in `make_env.py` to match.
-2. Run `lf backup`, then `lf up`.
-3. Check `lf health` and the version at `/api/public/health`.
+1. Run `lf up`, then `lf backup`, while the current version still runs.
+2. Change `LANGFUSE_IMAGE_TAG` in `langfuse.env`, and `IMAGE_TAG` in `make_env.py` to match.
+3. Run `lf up` again: it pulls the new images and recreates the containers.
+4. Check `lf health` and the version at `/api/public/health`.
 
 ## Remove
 
-1. Run `hermes plugins disable langfuse`.
-2. Delete the marked Langfuse block in `~/.hermes/.env`.
-3. Run `lf down -v`, which deletes all trace data.
+1. Run `lf down -v`, which also deletes all trace data.
+2. Run `hermes plugins remove langfuse`.
+3. Delete the marked Langfuse block in `~/.hermes/.env`.

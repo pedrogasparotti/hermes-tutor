@@ -1,7 +1,10 @@
 #!/bin/bash
-# Self-hosted Langfuse for Hermes (this Mac only). Secrets: ~/.config/langfuse-local/langfuse.env (mode 600).
-#   lf up            start (pulls images the first time) and wait until healthy
-#   lf down [-v]     stop; -v also deletes all Langfuse data volumes
+# Self-hosted Langfuse for Hermes (this Mac only), ON DEMAND. Secrets: ~/.config/langfuse-local/langfuse.env (mode 600).
+# On demand because, with Docker running, Ollama drops its prompt cache on this 16 GB Mac and every Hermes turn
+# re-reads its ~13k-token prompt (+25-35 s per turn). Measured 2026-12-16: README.md, "Why on demand".
+#   lf up            start Docker Desktop if needed, start Langfuse, wait until healthy, enable the Hermes plugin
+#   lf down [-v]     disable the Hermes plugin, stop Langfuse, quit Docker Desktop if nothing else runs in it
+#                    (-v also deletes all Langfuse data)
 #   lf status        containers, health and memory use
 #   lf health        HTTP health of web (3000) and worker (3030)
 #   lf logs [svc]    last 100 log lines
@@ -15,6 +18,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 envf="$HOME/.config/langfuse-local/langfuse.env"
 [ -f "$envf" ] || { echo "lf: $envf is missing; run: python3 -I $here/make_env.py" >&2; exit 1; }
 dc=(docker compose -p langfuse --env-file "$envf" -f "$here/docker-compose.yml" -f "$here/docker-compose.override.yml")
+hermes="$HOME/.local/bin/hermes"
 
 health() {
   local ok=0
@@ -24,30 +28,61 @@ health() {
   done
   return $ok
 }
+docker_up() { docker info >/dev/null 2>&1; }
+need_docker() { docker_up || { echo "lf: Langfuse is off (Docker Desktop is not running). Start it with: lf up"; exit 0; }; }
+start_docker() {
+  docker_up && return 0
+  echo "lf: starting Docker Desktop"
+  open -a Docker
+  for _ in $(seq 1 90); do docker_up && return 0; sleep 2; done
+  echo "lf: Docker Desktop did not start within 3 minutes" >&2; return 1
+}
+# enable|disable the official langfuse plugin; the running gateway reloads its plugins without a restart
+plugin() { "$hermes" plugins "$1" langfuse </dev/null 2>&1 | grep -i "langfuse" | head -1 || true; }
 
 case "${1:-status}" in
   up)
+    start_docker
     "${dc[@]}" up -d --wait --wait-timeout 300
-    for i in $(seq 1 40); do health >/dev/null 2>&1 && break; sleep 3; done
-    health ;;
-  down) shift; "${dc[@]}" down "$@" ;;
+    for _ in $(seq 1 40); do health >/dev/null 2>&1 && break; sleep 3; done
+    if health; then
+      plugin enable
+      echo "lf: Langfuse is on at http://localhost:3000; Hermes turns are traced until: lf down"
+    else
+      echo "lf: Langfuse is not healthy, so the Hermes plugin stays disabled (see: lf logs)" >&2; exit 1
+    fi ;;
+  down)
+    shift
+    plugin disable
+    if docker_up; then
+      "${dc[@]}" down "$@"
+      if [ -z "$(docker ps -q)" ]; then
+        osascript -e 'quit app "Docker Desktop"' >/dev/null && echo "lf: Docker Desktop quit; its memory is free for the model again"
+      else
+        echo "lf: other containers are running, so Docker Desktop stays on"
+      fi
+    else
+      echo "lf: Docker Desktop is not running; nothing else to stop"
+    fi ;;
   status)
+    need_docker
     "${dc[@]}" ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
     ids=$("${dc[@]}" ps -q)
     [ -n "$ids" ] && docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $ids
     health || true ;;
   health) health ;;
-  logs) shift; "${dc[@]}" logs --tail 100 "$@" ;;
-  check) "${dc[@]}" config --quiet && echo "compose files valid" ;;
+  logs) need_docker; shift; "${dc[@]}" logs --tail 100 "$@" ;;
+  check) need_docker; "${dc[@]}" config --quiet && echo "compose files valid" ;;
   api)
     pk=$(grep '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=' "$envf" | cut -d= -f2-)
     sk=$(grep '^LANGFUSE_INIT_PROJECT_SECRET_KEY=' "$envf" | cut -d= -f2-)
     printf 'user = "%s:%s"\n' "$pk" "$sk" | curl -sS -m 15 -K - "http://127.0.0.1:3000${2:?path}" ;;
   backup)
+    need_docker
     dir="$HOME/.local/share/langfuse-local/backups"; mkdir -p "$dir"
     out="$dir/postgres-$(date +%Y%m%dT%H%M).sql.gz"
     "${dc[@]}" exec -T postgres pg_dump -U postgres postgres | gzip > "$out"
     chmod 600 "$out"; echo "lf: wrote $out" ;;
   traces) shift; exec /opt/homebrew/bin/python3 -I "$here/lfq.py" "$@" ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

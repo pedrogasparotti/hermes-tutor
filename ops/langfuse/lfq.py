@@ -3,8 +3,9 @@
 
 usage: lfq.py [--since 30m|2h|1d] [--env NAME] [--session ID] [--trace ID] [--json]
 
-Hermes runs `hermes -z` one-shots (and so drills) inside the gateway, as platform "local": drills are
-found by session, the "session" field of exercises/results.jsonl, e.g. lfq.py --since 1d --session <id>.
+Hermes runs `hermes -z` one-shots (and so drills) inside the gateway (tag platform:cli): find a drill by its
+Hermes session id, the "session" field of its transcript exercises/runs/<time>-<drill>.json, e.g.
+lfq.py --since 1d --session local-4e8f... (results.jsonl does not keep the session id).
 
 Reads the project keys from ~/.config/langfuse-local/langfuse.env (mode 600) and calls the real-time
 Observations API v2 (GET /api/public/v2/observations). It requests only the field groups core, basic,
@@ -135,7 +136,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--since", type=duration, default=duration("2h"))
     ap.add_argument("--env", help="only this Langfuse environment (the gateway's is 'default')")
-    ap.add_argument("--session", help="only this Hermes session id (drill results store it as 'session')")
+    ap.add_argument("--session", help="only this Hermes session id (a drill's is in exercises/runs/<time>-<drill>.json)")
     ap.add_argument("--trace", help="list the observations of one trace (id or its first 12 characters)")
     ap.add_argument("--json", action="store_true", help="print the per-trace summary as JSON")
     args = ap.parse_args()
