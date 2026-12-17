@@ -874,38 +874,23 @@ def rate(rs):
 
 def finding_figs(same, timed, data, tutor, noplug, order, roles, pooled, legend):
     """The dashboard's chapters, in story order; each title is the finding, computed from the runs."""
-    best = order[0]
-    kb, nb = pooled[best]
-    kl, nl = pooled[BASELINE]
-    figs = [(f"{nm(best)} passes {pct(kb / nb)} of data drills; {nm(BASELINE)} {pct(kl / nl)}",
+    figs = [("Pass rate by model and drill set · harness v0.7.2 (95% CI)",
              fig_models(same, order, roles, "models"), legend)]
-    r0 = rate([r for r in data if r["model"] == BASELINE and r["phase"] == "R0" and r["set"] == "r"])
-    r7 = rate([r for r in data if r["model"] == BASELINE and xkey(r) == "v0.7.2" and r["set"] == "r"])
-    figs.append((f"Plugin lifted {nm(BASELINE)} on RAM drills: {pct(r0[2])} → {pct(r7[2])}",
+    figs.append(("Data drills · pass rate by harness version and model (95% CI)",
                  fig_phases(data, [s for s in SETS if s[0] in DATA_SETS], DATA_PHASES, 5, 170, "data", order, roles),
                  model_legend({r["model"] for r in data})))
     dm = DEFAULT_NOW
     if noplug:
-        a = rate([r for r in noplug if r["set"] in DATA_SETS])
-        b = rate([r for r in same if r["model"] == dm and r["set"] in DATA_SETS])
         pseudo = [dict(r, model=f"{nm(dm)} · no plugin") for r in noplug] + \
                  [dict(r, model=f"{nm(dm)} · v0.7.2") for r in same if r["model"] == dm]
         names = [f"{nm(dm)} · v0.7.2", f"{nm(dm)} · no plugin"]
-        figs.append((f"{nm(dm)} without the plugin: {pct(a[2])} of data drills; with v0.7.2 {pct(b[2])}"
-                     f" (Fisher {fmt_p(fisher(a[0], a[1], b[0], b[1]))})",
+        figs.append((f"{nm(dm)} · no plugin vs harness v0.7.2 · pass rate by drill set (95% CI)",
                      fig_models(pseudo, names, {names[0]: "base", names[1]: "other"}, "noplugin"), ""))
-    hd = rate([r for r in tutor if r["model"] == dm and xkey(r) == "v0.7.2" and r["set"] == "h"])
-    hl = max(rate(g)[2] for g in ([r for r in tutor if r["model"] == BASELINE and xkey(r) == x and r["set"] == "h"]
-                                  for x in TUTOR_PHASES) if g)
-    figs.append((f"Held-out tutor drills: {nm(dm)} {pct(hd[2])}; {nm(BASELINE)} never above {pct(hl)}",
+    figs.append(("Tutor drills · pass rate by harness version and model (95% CI)",
                  fig_phases(tutor, [("d", "main d1–d5"), ("h", "held out h1–h3")], TUTOR_PHASES, 1, 150, "tutor",
                             order, roles), model_legend({r["model"] for r in tutor})))
-    z = {m: rate([r for r in same if r["model"] == m and r["set"] == "z"]) for m in order}
-    zb = max(z, key=lambda m: z[m][2])
-    figs.append((f"Untuned z drills: best {nm(zb)} {pct(z[zb][2])}", fig_heatmap(same, order, roles, "heatmap"), ""))
-    med = {m: st.median(r["seconds"] for r in timed if r["model"] == m and r["seconds"]) for m in order}
-    fast = min(med, key=med.get)
-    figs.append((f"Median answer: {nm(fast)} {med[fast]:.0f} s, {nm(dm)} {med[dm]:.0f} s, {nm(BASELINE)} {med[BASELINE]:.0f} s",
+    figs.append(("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, order, roles, "heatmap"), ""))
+    figs.append(("Seconds per answer by model · harness v0.7.2 (log scale; runs with Langfuse up left out)",
                  fig_latency(timed, order, roles, "latency"), legend))
     return figs
 
@@ -1152,8 +1137,7 @@ def main():
     figs = finding_figs(same, timed, data, tutor, noplug, order, roles, pooled, legend)
     res = attach_resources(timed)
     if res:
-        mem = sorted(st.median(r["mem_gb"] for r in res if r["model"] == m) for m in {r["model"] for r in res})
-        figs.append((f"Peak Mac memory: {mem[0]:.0f}–{mem[-1]:.0f} of 16 GB (median per model)",
+        figs.append(("GPU and memory per answer by model · harness v0.7.2",
                      fig_resources(res, order, roles, "resources"), legend))
     out_dir = Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
