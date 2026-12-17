@@ -304,3 +304,19 @@ exercises/resources/resmon-20261216T224013.csv.
 
 Also learned: `hermes -z` one-shots and drills do not run in their own process. They run inside the gateway
 (tui_gateway websocket), tagged platform:cli in Langfuse.
+
+## 2026-12-17: no-plugin baseline (N0)
+
+qwen3.5:4b with pantano-harness disabled live (everything else as now), 2 rounds of all 29 drills,
+00:40-02:41, Docker off. Compared with the same model on v0.7.2 (all its rounds):
+
+| Drills | No plugin | v0.7.2 | Fisher p |
+|---|---|---|---|
+| Data (r x y z c) | 23/42 (55%) | 65/88 (74%) | 0.044 |
+| Tutor (d h) | 12/16 (75%), d1 timeout counted as a fail | 16/16 | 0.10 |
+
+- Data by set, no plugin: r 2/10, x 7/8, y 5/8, z 8/14, c 1/2. The RAM sheet drills (r) drive the gap; the
+  fixed-file sets are close.
+- The d1 timeout (600 s, round 1) is missing from the dashboard. Its traceback went to the batch's stdout,
+  not rounds.log, so the dashboard shows d 8/9.
+- Median data answer without the plugin: 78.5 s, against 39 s on v0.7.2.
