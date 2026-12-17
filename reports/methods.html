@@ -20,7 +20,7 @@ th{font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
 </head><body><main>
 <h1>Hermes drills · methods</h1>
 <p class="small">What each term on <a href="dashboard.html">the dashboard</a> means and how each number is computed.
-Examples use the same data (619 graded runs, 2026-12-16 08:04). Code: <code>scripts/dashboard.py</code>.</p>
+Examples use the same data (644 graded runs, 2026-12-17 00:25). Code: <code>scripts/dashboard.py</code>.</p>
 <script>for(const a of document.querySelectorAll('a[href="dashboard.html"]'))a.href+=location.hash</script>
 
 <h2>1. Runs, drills, rounds, phases</h2>
@@ -100,7 +100,7 @@ experiment), with Fisher's two-sided test:</p>
 </ul>
 <p>The shape repeats what the color says, for readers who cannot tell red from green. "· default" marks Hermes's current
 default model (qwen3.5:4b). Model names are on the axis. A model can change group when new runs are added.</p>
-<table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs llama3.1:8b</th><th>group</th></tr></thead><tbody><tr><td>qwen3.5:9b</td><td class='n'>16</td><td class='n'>21</td><td class='n'>76%</td><td class='n'>55%–89%</td><td class='n'>p = 0.027</td><td>green ▲</td></tr><tr><td>qwen3.5:4b</td><td class='n'>45</td><td class='n'>63</td><td class='n'>71%</td><td class='n'>59%–81%</td><td class='n'>p = 0.004</td><td>green ▲</td></tr><tr><td>qwen3:4b-2507</td><td class='n'>57</td><td class='n'>84</td><td class='n'>68%</td><td class='n'>57%–77%</td><td class='n'>p = 0.012</td><td>green ▲</td></tr><tr><td>llama3.1:8b</td><td class='n'>40</td><td class='n'>84</td><td class='n'>48%</td><td class='n'>37%–58%</td><td class='n'>–</td><td>blue ●</td></tr><tr><td>granite4:tiny-h</td><td class='n'>0</td><td class='n'>21</td><td class='n'>0%</td><td class='n'>0%–15%</td><td class='n'>p &lt; 0.001</td><td>red ▼</td></tr></tbody></table>
+<table><thead><tr><th>model</th><th>passed</th><th>runs</th><th>rate</th><th>95% CI</th><th>p vs llama3.1:8b</th><th>group</th></tr></thead><tbody><tr><td>qwen3.5:9b</td><td class='n'>16</td><td class='n'>21</td><td class='n'>76%</td><td class='n'>55%–89%</td><td class='n'>p = 0.027</td><td>green ▲</td></tr><tr><td>qwen3.5:4b</td><td class='n'>65</td><td class='n'>88</td><td class='n'>74%</td><td class='n'>64%–82%</td><td class='n'>p &lt; 0.001</td><td>green ▲</td></tr><tr><td>qwen3:4b-2507</td><td class='n'>57</td><td class='n'>84</td><td class='n'>68%</td><td class='n'>57%–77%</td><td class='n'>p = 0.012</td><td>green ▲</td></tr><tr><td>llama3.1:8b</td><td class='n'>40</td><td class='n'>84</td><td class='n'>48%</td><td class='n'>37%–58%</td><td class='n'>–</td><td>blue ●</td></tr><tr><td>granite4:tiny-h</td><td class='n'>0</td><td class='n'>21</td><td class='n'>0%</td><td class='n'>0%–15%</td><td class='n'>p &lt; 0.001</td><td>red ▼</td></tr></tbody></table>
 
 <h2>8. Heatmap tiles</h2>
 <p>One tile per model and drill: <var>k</var>/<var>n</var> for that pair. The fill is step
@@ -131,7 +131,7 @@ position means nothing.</dd>
 <h2>10. Resources per answer</h2>
 <p><code>scripts/resmon.py</code> samples the Mac once a second, read-only, without sudo. A run uses the samples inside
 its window (end − seconds, end]; runs with less than 90% of their seconds sampled are left out
-(110 sampled runs so far: llama3.1:8b, qwen3.5:4b, qwen3.5:9b, qwen3:4b-2507).</p>
+(114 sampled runs so far: llama3.1:8b, qwen3.5:4b, qwen3.5:9b, qwen3:4b-2507).</p>
 <dl>
 <dt>CPU cores busy, mean</dt><dd>CPU time used by the model runner (<code>ollama runner</code>), the Ollama server and
 Hermes's Python processes, divided by wall time. From the change in each process's cumulative CPU time (<code>ps</code>)

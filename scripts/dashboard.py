@@ -62,6 +62,9 @@ SKIP = {"20261215T023338",  # C: the Mac slept through it, rerun as C2
         "20261215T100136"}  # F2: d1 and h1 only, not comparable
 CUTOFF = {"20261215T012907": "2026-12-15T02:08:33"}  # AGENTS.md was edited mid-batch (ledger)
 SAME_HARNESS_FROM = "20261215T211521"  # R3 and later: the model comparison
+# Langfuse (Docker) was up: Ollama dropped its prompt cache, so timings are inflated (ledger H18).
+# These runs count for pass rates but stay out of the seconds and resources figures.
+LANGFUSE_UP = [("2026-12-16T22:22:00", "2026-12-16T23:24:00")]
 
 MODELS = [("llama3.1:8b", "llama3.1:8b"), ("qwen3:4b-instruct-2507-q4_K_M", "qwen3:4b-2507"),
           ("qwen3.5:4b", "qwen3.5:4b"), ("qwen3.5:9b", "qwen3.5:9b"), ("granite4:tiny-h", "granite4:tiny-h")]
@@ -196,6 +199,11 @@ def model_of(run, smodels):
     """The session's recorded model; else -m from the variant; else the default model at the run's time."""
     m = re.search(r"-m\s+(\S+)", run.get("variant") or "")
     return smodels.get(run.get("session")) or (m.group(1) if m else default_at(run["time"]))
+
+
+def lf_up(r):
+    """True if the run ended while Langfuse (Docker) was up."""
+    return bool(r.get("time")) and any(a <= r["time"] <= b for a, b in LANGFUSE_UP)
 
 
 def load_runs():
@@ -1064,6 +1072,7 @@ def main():
     tutor = [r for r in llama if r["set"] in "dh" and r["phase"] in TUTOR_PHASES]
     data = [r for r in llama if r["set"] in DATA_SETS and r["phase"] in DATA_PHASES]
     same = [r for r in runs if r["tag"] >= SAME_HARNESS_FROM]
+    timed = [r for r in same if not lf_up(r)]
     order, pooled = rank_models(same)
     roles = roles_for(order, pooled)
     legend = legend_html(roles)
@@ -1074,9 +1083,9 @@ def main():
          fig_phases(data, [s for s in SETS if s[0] in DATA_SETS], DATA_PHASES, 5, 170, "data"), ""),
         ("Harness v0.7.2 · pass rate by model (95% CI)", fig_models(same, order, roles, "models"), legend),
         ("Pass rate by drill and model · harness v0.7.2", fig_heatmap(same, order, roles, "heatmap"), ""),
-        ("Seconds per answer by model · harness v0.7.2 (log scale)", fig_latency(same, order, roles, "latency"), legend),
+        ("Seconds per answer by model · harness v0.7.2 (log scale; runs with Langfuse up left out)", fig_latency(timed, order, roles, "latency"), legend),
     ]
-    res = attach_resources(same)
+    res = attach_resources(timed)
     if res:
         figs.append(("Resources per answer by model · harness v0.7.2",
                      fig_resources(res, order, roles, "resources"), legend))
