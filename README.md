@@ -5,7 +5,7 @@ Local only. No remote. Transcripts may hold private data.
 
 ## Flow
 1. Hermes has a question or hits a wall → writes `inbox/NNNN-slug.md` (status: open) and pings Discord.
-2. Pedro opens a Claude session in this folder. Claude reads open inbox files and writes `outbox/NNNN-slug.md`, then sets the inbox file to `status: answered`.
+2. User opens a Claude session in this folder. Claude reads open inbox files and writes `outbox/NNNN-slug.md`, then sets the inbox file to `status: answered`.
 3. Claude can also teach unprompted: `lessons/` (durable notes) and `exercises/` (task → attempt → review).
 4. Hermes reads `outbox/` and `lessons/` through the `tutor-channel` skill.
 
